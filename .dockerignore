@@ -1,45 +1,54 @@
 # Archivos que no se envían a Docker al construir la imagen: lo que no aparece aquí puede
 # terminar dentro de la imagen con `COPY . .`.
+# Un patrón que empieza con **/ vale en cualquier carpeta, no solo en la raíz.
 
 # Dependencias: se instalan dentro de la imagen, para el sistema de la imagen
-node_modules
+**/node_modules
 
 # Variables de entorno y credenciales: llegan al contenedor con --env-file o -e
 .env
-.env.*
-*.pem
-*.key
+**/.env*
+.npmrc
+**/*.pem
+**/*.key
 
 # Historial y configuración de Git
 .git
 .gitignore
 .gitattributes
+.github
 
 # Archivos que la aplicación genera al ejecutarse: registros y archivos subidos por usuarios
-logs
+**/logs
 **/*.log
-uploads
+npm-debug.log*
+**/uploads
 
 # Tests e informe de cobertura
 tests
-coverage
+**/coverage
 .nyc_output
 .mocharc.json
 
-# Temporales, editores y sistema operativo
-tmp
-temp
+# Temporales, respaldos, editores y sistema operativo
+**/tmp
+**/temp
 **/*.tmp
 **/*.swp
+**/*.bak
+**/*.orig
 **/*~
 **/.DS_Store
 **/Thumbs.db
 .vscode
 .idea
 
-# Documentación y archivos de Docker: no se usan dentro del contenedor
-*.md
-Dockerfile
+# Documentación, archivos de Docker y lockfiles de otros gestores: no se usan en el contenedor
+**/*.md
+Dockerfile*
 .dockerignore
-docker-compose*.yml
+docker-compose*
+compose*.yml
+compose*.yaml
 package-lock.json
+yarn.lock

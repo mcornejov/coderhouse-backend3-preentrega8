@@ -17,16 +17,17 @@ describe('Archivos de Docker y cuidado del repositorio', () => {
 
     it('deja fuera de la imagen dependencias, variables de entorno, Git, registros, cargas, cobertura y temporales', () => {
       expect(ignorados).to.include.members([
-        'node_modules',
+        '**/node_modules',
         '.env',
-        '.env.*',
+        '**/.env*',
+        '**/*.pem',
         '.git',
-        'logs',
+        '**/logs',
         '**/*.log',
-        'uploads',
-        'coverage',
+        '**/uploads',
+        '**/coverage',
         'tests',
-        'tmp',
+        '**/tmp',
         '**/*.tmp',
       ]);
     });
@@ -37,6 +38,7 @@ describe('Archivos de Docker y cuidado del repositorio', () => {
       expect(ignorados.filter((entrada) => entrada.startsWith('!'))).to.be.empty;
       for (const necesario of necesarios) {
         expect(ignorados, necesario).to.not.include(necesario);
+        expect(ignorados, necesario).to.not.include(`**/${necesario}`);
         expect(fs.existsSync(fileURLToPath(new URL(`../../${necesario}`, import.meta.url))), necesario).to.equal(true);
       }
       // Tampoco un comodín que se lleve todo el proyecto o todo el código
@@ -47,13 +49,32 @@ describe('Archivos de Docker y cuidado del repositorio', () => {
   describe('.gitignore', () => {
     const ignorados = entradas('.gitignore');
 
-    it('mantiene fuera del repositorio dependencias, variables de entorno, registros, cargas y cobertura', () => {
-      expect(ignorados).to.include.members(['node_modules/', '.env', '.env.test', 'logs/*', '*.log', 'uploads/**', 'coverage/']);
+    it('mantiene fuera del repositorio dependencias, variables de entorno, registros, cargas, cobertura y temporales', () => {
+      expect(ignorados).to.include.members([
+        'node_modules/',
+        '.env',
+        '.env.*',
+        '*.pem',
+        'logs/*',
+        '*.log',
+        'uploads/**',
+        'coverage/',
+        '/tmp/',
+        '*.tmp',
+      ]);
+    });
+
+    it('de los archivos de entorno solo deja versionar las plantillas sin valores reales', () => {
+      expect(ignorados.filter((entrada) => entrada.startsWith('!.env'))).to.deep.equal(['!.env.example', '!.env.test.example']);
+      for (const plantilla of ['.env.example', '.env.test.example']) {
+        // Ninguna línea de una plantilla trae una cadena de conexión con usuario y clave
+        expect(leer(plantilla), plantilla).to.not.match(/^[^#\n]*:\/\/[^\s/<]+:[^\s/<]+@/m);
+      }
     });
 
     it('conserva las carpetas de registros y de cargas con un .gitkeep, sin su contenido', () => {
       expect(ignorados).to.include.members(['!logs/.gitkeep', '!uploads/**/.gitkeep']);
-      for (const carpeta of ['logs', 'uploads/documents', 'uploads/licenses', 'uploads/proofs']) {
+      for (const carpeta of ['logs', 'uploads/documents', 'uploads/licenses', 'uploads/proofs', 'uploads/tmp']) {
         expect(fs.existsSync(fileURLToPath(new URL(`../../${carpeta}/.gitkeep`, import.meta.url))), carpeta).to.equal(true);
       }
     });
