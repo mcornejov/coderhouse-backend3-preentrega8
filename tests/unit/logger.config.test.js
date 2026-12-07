@@ -39,8 +39,8 @@ describe('Logger (Winston)', () => {
   const creados = [];
 
   /** Crea un logger que guarda sus archivos en la carpeta temporal de la prueba. */
-  function crear(environment, directory = carpeta) {
-    const logger = silenciarConsola(createLogger({ environment, directory }));
+  function crear(environment, directory = carpeta, level = undefined) {
+    const logger = silenciarConsola(createLogger({ environment, directory, level }));
     creados.push(logger);
     return logger;
   }
@@ -96,6 +96,19 @@ describe('Logger (Winston)', () => {
       registrarTodos(logger);
 
       expect(lineas.map(levelOf)).to.deep.equal(['info', 'warning', 'error', 'fatal']);
+    });
+
+    it('un nivel indicado (LOG_LEVEL) reemplaza al del entorno', () => {
+      const detallado = crear(ENVIRONMENTS.PRODUCTION, carpeta, LOG_LEVEL.DEBUG);
+      const reducido = crear(ENVIRONMENTS.DEVELOPMENT, carpeta, LOG_LEVEL.ERROR);
+      const todo = capturar(detallado);
+      const errores = capturar(reducido);
+
+      registrarTodos(detallado);
+      registrarTodos(reducido);
+
+      expect(todo.map(levelOf)).to.deep.equal(LOG_LEVELS);
+      expect(errores.map(levelOf)).to.deep.equal(['error', 'fatal']);
     });
 
     it('con un entorno desconocido se comporta como producción', () => {

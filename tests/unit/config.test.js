@@ -10,18 +10,67 @@ const VALID_ENV = Object.freeze({
   PORT: '8080',
   MONGODB_URI: 'mongodb://127.0.0.1:27017/shipnow',
   NODE_ENV: 'development',
+  JWT_SECRET: 'un-secreto-de-prueba',
 });
+const REQUIRED = Object.freeze(['PORT', 'MONGODB_URI', 'NODE_ENV', 'JWT_SECRET']);
 
 describe('Configuración de entorno', () => {
-  it('devuelve la configuración cuando las tres variables son válidas', () => {
+  it('devuelve la configuración cuando las variables obligatorias son válidas', () => {
     const config = loadConfig(VALID_ENV);
 
     expect(config).to.deep.equal({
       port: 8080,
       mongoUri: 'mongodb://127.0.0.1:27017/shipnow',
       nodeEnv: 'development',
+      jwtSecret: 'un-secreto-de-prueba',
+      logLevel: 'debug',
+      corsOrigins: ['http://localhost:5173'],
       uploadsDir: 'uploads',
     });
+  });
+
+  it('LOG_LEVEL es opcional: por defecto, debug en development, info en production y fatal en test', () => {
+    const nivel = (env) => loadConfig({ ...VALID_ENV, ...env }).logLevel;
+
+    expect(nivel({ NODE_ENV: 'development' })).to.equal('debug');
+    expect(nivel({ NODE_ENV: 'production' })).to.equal('info');
+    expect(nivel({ NODE_ENV: 'test' })).to.equal('fatal');
+    expect(nivel({ NODE_ENV: 'production', LOG_LEVEL: 'warning' })).to.equal('warning');
+    expect(nivel({ NODE_ENV: 'production', LOG_LEVEL: '  ' })).to.equal('info');
+  });
+
+  it('rechaza un LOG_LEVEL que no es un nivel del logger', () => {
+    for (const nivel of ['verbose', 'warn', 'INFO', '3']) {
+      expect(() => loadConfig({ ...VALID_ENV, LOG_LEVEL: nivel }), nivel).to.throw('LOG_LEVEL debe ser uno de');
+    }
+  });
+
+  it('CLIENT_URL es opcional y admite varios orígenes separados por comas', () => {
+    const origenes = (valor) => loadConfig({ ...VALID_ENV, CLIENT_URL: valor }).corsOrigins;
+
+    expect(origenes(undefined)).to.deep.equal(['http://localhost:5173']);
+    expect(origenes('https://app.shipnow.cl')).to.deep.equal(['https://app.shipnow.cl']);
+    // De cada dirección se conserva el origen: sin ruta ni barra final
+    expect(origenes('https://app.shipnow.cl/ , http://localhost:3000/panel')).to.deep.equal([
+      'https://app.shipnow.cl',
+      'http://localhost:3000',
+    ]);
+    expect(Object.isFrozen(origenes('https://app.shipnow.cl'))).to.equal(true);
+  });
+
+  it('rechaza un CLIENT_URL que no es una dirección web', () => {
+    for (const valor of ['app.shipnow.cl', 'ftp://shipnow.cl', '*', 'https://app.shipnow.cl, panel']) {
+      expect(() => loadConfig({ ...VALID_ENV, CLIENT_URL: valor }), valor).to.throw('CLIENT_URL debe ser');
+    }
+  });
+
+  it('los mensajes de error no repiten los valores recibidos, que pueden ser secretos', () => {
+    const env = { ...VALID_ENV, MONGODB_URI: 'http://usuario:clave-secreta@host', LOG_LEVEL: 'clave-secreta' };
+
+    expect(() => loadConfig(env))
+      .to.throw(Error)
+      .with.property('message')
+      .that.does.not.include('clave-secreta');
   });
 
   it('UPLOADS_DIR es opcional: por defecto la carpeta de cargas es uploads', () => {
@@ -48,7 +97,7 @@ describe('Configuración de entorno', () => {
     }).to.throw(TypeError);
   });
 
-  for (const variable of ['PORT', 'MONGODB_URI', 'NODE_ENV']) {
+  for (const variable of REQUIRED) {
     it(`falla con un mensaje que nombra ${variable} cuando falta`, () => {
       const env = { ...VALID_ENV };
       delete env[variable];
@@ -67,7 +116,8 @@ describe('Configuración de entorno', () => {
       .with.property('message')
       .that.includes('Falta PORT')
       .and.includes('Falta MONGODB_URI')
-      .and.includes('Falta NODE_ENV');
+      .and.includes('Falta NODE_ENV')
+      .and.includes('Falta JWT_SECRET');
   });
 
   it('rechaza un PORT que no es un entero entre 1 y 65535', () => {

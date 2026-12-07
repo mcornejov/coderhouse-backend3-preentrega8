@@ -1,7 +1,7 @@
 import path from 'node:path';
 import winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import { ENVIRONMENTS, LOG_LEVEL, LOG_LEVEL_PRIORITY } from '../constants/index.js';
+import { DEFAULT_LOG_LEVEL, ENVIRONMENTS, LOG_LEVEL, LOG_LEVEL_PRIORITY } from '../constants/index.js';
 
 // Configuración única del logger (Winston): niveles, formato, salidas y comportamiento por
 // entorno. El resto del proyecto no la repite: importa la instancia de utils/logger.js.
@@ -10,14 +10,6 @@ const { combine, timestamp, printf, colorize } = winston.format;
 
 /** Carpeta de los archivos de log, relativa al directorio desde el que se inicia la aplicación. */
 const LOG_DIRECTORY = 'logs';
-
-/** Nivel mínimo que se registra en cada entorno. En cualquier otro caso se usa `info`. */
-const MINIMUM_LEVEL = Object.freeze({
-  [ENVIRONMENTS.DEVELOPMENT]: LOG_LEVEL.DEBUG,
-  [ENVIRONMENTS.PRODUCTION]: LOG_LEVEL.INFO,
-  // En las pruebas solo se muestra lo que impide funcionar a la aplicación
-  [ENVIRONMENTS.TEST]: LOG_LEVEL.FATAL,
-});
 
 /** Archivo de errores: uno por día, con un enlace `error.log` que apunta siempre al del día. */
 const ERROR_FILE = Object.freeze({
@@ -137,25 +129,27 @@ function addErrorFile(logger, directory) {
 /**
  * Crea un logger con los niveles de la aplicación.
  *
- * | Entorno     | Nivel mínimo | Consola          | Archivo de errores |
- * |-------------|--------------|------------------|--------------------|
- * | development | debug        | sí, con colores* | sí                 |
- * | production  | info         | sí, sin colores  | sí                 |
- * | test        | fatal        | sí, sin colores  | no                 |
+ * | Entorno     | Nivel mínimo* | Consola           | Archivo de errores |
+ * |-------------|---------------|-------------------|--------------------|
+ * | development | debug         | sí, con colores** | sí                 |
+ * | production  | info          | sí, sin colores   | sí                 |
+ * | test        | fatal         | sí, sin colores   | no                 |
  *
- * (*) Solo cuando la salida es una terminal.
+ * (*) Salvo que se indique otro con `level` (variable LOG_LEVEL).
+ * (**) Solo cuando la salida es una terminal.
  *
  * Para adjuntar la traza de un error se usa la forma de objeto: `logger.error({ message, stack })`.
  *
- * @param {{ environment?: string, directory?: string }} [options]
+ * @param {{ environment?: string, level?: string, directory?: string }} [options]
  *   `environment`: valor de NODE_ENV; si falta o no se reconoce, se comporta como producción.
+ *   `level`: nivel mínimo que se registra; por defecto, el del entorno.
  *   `directory`: carpeta donde se guarda el archivo de errores; por defecto, `logs/`.
  * @returns {import('winston').Logger}
  */
-export function createLogger({ environment, directory = LOG_DIRECTORY } = {}) {
+export function createLogger({ environment, level, directory = LOG_DIRECTORY } = {}) {
   const logger = winston.createLogger({
     levels: LOG_LEVEL_PRIORITY,
-    level: MINIMUM_LEVEL[environment] ?? LOG_LEVEL.INFO,
+    level: level ?? DEFAULT_LOG_LEVEL[environment] ?? LOG_LEVEL.INFO,
     format: lineFormat,
     transports: [createConsoleTransport(environment)],
   });

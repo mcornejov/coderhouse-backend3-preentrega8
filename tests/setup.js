@@ -8,6 +8,9 @@
 //   MONGODB_URI  por defecto, un MongoDB en memoria que se crea y se descarta en cada ejecución;
 //                si se define MONGODB_URI_TEST (en el entorno o en .env.test), esa base
 //   UPLOADS_DIR  una carpeta temporal para los archivos subidos, que se elimina al terminar
+//   JWT_SECRET   un valor de prueba
+//   LOG_LEVEL    vacía: se usa el nivel propio del entorno de pruebas (fatal)
+//   CLIENT_URL   http://localhost:5173
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +58,11 @@ if (externalUri) {
 process.env.NODE_ENV = 'test';
 process.env.PORT = '8081';
 process.env.MONGODB_URI = mongoUri;
+
+process.env.JWT_SECRET = 'test_secret';
+// Vacía cuenta como no definida, y evita que se cargue la del archivo .env de desarrollo
+process.env.LOG_LEVEL = '';
+process.env.CLIENT_URL = 'http://localhost:5173';
 
 // Los archivos que suben los tests nunca llegan a la carpeta uploads/ del proyecto
 const uploadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shipnow-uploads-'));

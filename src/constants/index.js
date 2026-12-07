@@ -212,6 +212,17 @@ export const LOG_LEVEL_PRIORITY = Object.freeze({
   [LOG_LEVEL.DEBUG]: 5,
 });
 
+/** Nivel mínimo que se registra en cada entorno cuando no se define LOG_LEVEL. */
+export const DEFAULT_LOG_LEVEL = Object.freeze({
+  [ENVIRONMENTS.DEVELOPMENT]: LOG_LEVEL.DEBUG,
+  [ENVIRONMENTS.PRODUCTION]: LOG_LEVEL.INFO,
+  // En las pruebas solo se muestra lo que impide funcionar a la aplicación
+  [ENVIRONMENTS.TEST]: LOG_LEVEL.FATAL,
+});
+
+/** Origen al que se le permite llamar a la API desde un navegador cuando no se define CLIENT_URL. */
+export const DEFAULT_CLIENT_URL = 'http://localhost:5173';
+
 /** Valor del campo `status` en las respuestas de la API. */
 export const RESPONSE_STATUS = Object.freeze({
   SUCCESS: 'success',
