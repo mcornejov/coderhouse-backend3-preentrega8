@@ -49,6 +49,7 @@ const DEFINITIONS = [
   ['MOCK_GENERATION_ERROR', 500, 'No fue posible guardar los datos de prueba'],
 
   // Sistema
+  ['SERVICE_UNAVAILABLE', 503, 'La API no puede atender peticiones: no hay conexión con la base de datos'],
   ['DATABASE_ERROR', 500, 'No fue posible completar la operación en la base de datos'],
   ['INTERNAL_SERVER_ERROR', 500, 'Error interno del servidor'],
 ];

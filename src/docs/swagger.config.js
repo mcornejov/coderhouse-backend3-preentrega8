@@ -79,7 +79,7 @@ const TAGS = [
       'Datos de prueba: vistas previas que no se guardan y cargas en MongoDB. Herramienta de desarrollo: no existe con NODE_ENV=production',
   },
   { name: 'Logger', description: 'Herramienta para validar la configuración del registro (logs)' },
-  { name: 'General', description: 'Estado de la API' },
+  { name: 'General', description: 'Bienvenida y health check' },
 ];
 
 /** Quita de la especificación todo lo que pertenece a los datos de prueba. */

@@ -76,6 +76,41 @@ components:
         status: success
         message: Logs generados correctamente
 
+    HealthStatus:
+      type: object
+      description: Estado general de la API. No incluye datos de configuración.
+      required: [environment, uptime, timestamp, database]
+      properties:
+        environment:
+          type: string
+          enum: [development, test, production]
+          description: Entorno de ejecución (`NODE_ENV`).
+        uptime:
+          type: integer
+          minimum: 0
+          description: Segundos que lleva en marcha el proceso.
+        timestamp:
+          type: string
+          format: date-time
+          description: Fecha y hora de la consulta.
+        database:
+          type: string
+          enum: [connected]
+          description: Estado de la conexión con MongoDB. Sin conexión, el endpoint responde 503.
+      example:
+        environment: production
+        uptime: 3725
+        timestamp: '2026-12-07T10:45:12.304Z'
+        database: connected
+
+    HealthResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessResponse'
+        - type: object
+          properties:
+            payload:
+              $ref: '#/components/schemas/HealthStatus'
+
     ErrorResponse:
       type: object
       description: Forma única de toda respuesta de error de la API.

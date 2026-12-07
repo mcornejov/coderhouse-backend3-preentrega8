@@ -6,6 +6,7 @@ import Ajv from 'ajv';
 import SwaggerParser from '@apidevtools/swagger-parser';
 import request from 'supertest';
 import app from '../src/app.js';
+import { connectDB, disconnectDB } from '../src/config/index.js';
 import { buildSwaggerSpec } from '../src/docs/swagger.config.js';
 import { ERRORS } from '../src/errors/index.js';
 import UserModel from '../src/models/user.model.js';
@@ -267,6 +268,7 @@ describe('Documentación Swagger (/api/docs)', () => {
       'products.router.js': '/api/products',
       'mocks.router.js': '/api/mocks',
       'logger.router.js': '/loggerTest',
+      'health.router.js': '/health',
     };
     const ROUTE = /\.(get|post|put|patch|delete)\('([^']*)'/g;
     const toOpenApi = (method, ruta) => `${method.toUpperCase()} ${ruta.replace(/:(\w+)/g, '{$1}')}`;
@@ -663,6 +665,14 @@ describe('Documentación Swagger (/api/docs)', () => {
 
       /** Casos propios de un endpoint, cuando el error depende del estado de los datos. */
       const PROPIOS = {
+        'GET /health SERVICE_UNAVAILABLE': async () => {
+          await disconnectDB();
+          try {
+            return await enviar('get', '/health');
+          } finally {
+            await connectDB();
+          }
+        },
         'GET /api/users INVALID_USER_ROLE': () => enviar('get', '/api/users?role=jefe'),
         'POST /api/users VALIDATION_ERROR': () => enviar('post', '/api/users', { firstName: 'Ana' }),
         'POST /api/users INVALID_USER_ROLE': () =>

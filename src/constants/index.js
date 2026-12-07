@@ -223,6 +223,11 @@ export const DEFAULT_LOG_LEVEL = Object.freeze({
 /** Origen al que se le permite llamar a la API desde un navegador cuando no se define CLIENT_URL. */
 export const DEFAULT_CLIENT_URL = 'http://localhost:5173';
 
+/** Estado de la conexión a la base de datos que informa el health check. */
+export const DATABASE_STATE = Object.freeze({
+  CONNECTED: 'connected',
+});
+
 /** Valor del campo `status` en las respuestas de la API. */
 export const RESPONSE_STATUS = Object.freeze({
   SUCCESS: 'success',

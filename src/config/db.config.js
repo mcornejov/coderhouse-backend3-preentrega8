@@ -35,6 +35,13 @@ export async function connectDB() {
 }
 
 /**
+ * @returns {boolean} true si la conexión a MongoDB está abierta en este momento
+ */
+export function isDatabaseConnected() {
+  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
+}
+
+/**
  * Cierra la conexión a MongoDB.
  * @returns {Promise<void>}
  */

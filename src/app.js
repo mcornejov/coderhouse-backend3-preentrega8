@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config/index.js';
 import { buildApiRouter } from './routes/index.js';
+import healthRouter from './routes/health.router.js';
 import loggerRouter from './routes/logger.router.js';
 import {
   buildSwaggerSpec,
@@ -35,6 +36,9 @@ app.use(express.json({ limit: JSON_BODY_LIMIT }));
 app.get('/', (req, res) => {
   sendMessage(res, 'Bienvenido a ShipNow API');
 });
+
+// Estado de la API, en la raíz: es lo que consultan Docker y los balanceadores
+app.use('/health', healthRouter);
 
 // Los datos de prueba son una herramienta de desarrollo: en producción sus rutas no se montan
 // y la documentación tampoco las muestra
