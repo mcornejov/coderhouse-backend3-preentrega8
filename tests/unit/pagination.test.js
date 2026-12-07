@@ -8,19 +8,20 @@ describe('Paginación de los listados (utils/pagination.js)', () => {
     it('sin parámetros entrega la primera página con el tamaño por defecto', () => {
       expect(parsePagination()).to.deep.equal({ page: 1, limit: 10, skip: 0 });
       expect(parsePagination({})).to.deep.equal({ page: 1, limit: 10, skip: 0 });
-      expect(PAGINATION).to.deep.equal({ DEFAULT_PAGE: 1, DEFAULT_LIMIT: 10, MAX_LIMIT: 100 });
+      expect(PAGINATION).to.deep.equal({ DEFAULT_PAGE: 1, DEFAULT_LIMIT: 10, MAX_LIMIT: 100, MAX_PAGE: 999999999 });
     });
 
     it('convierte los textos de la URL en números y calcula cuántos documentos se saltan', () => {
       expect(parsePagination({ page: '3', limit: '25' })).to.deep.equal({ page: 3, limit: 25, skip: 50 });
       expect(parsePagination({ page: '2' })).to.deep.equal({ page: 2, limit: 10, skip: 10 });
       expect(parsePagination({ limit: '100' })).to.deep.equal({ page: 1, limit: 100, skip: 0 });
+      expect(parsePagination({ page: '999999999', limit: '100' }).skip).to.equal(99999999800);
     });
 
-    it('rechaza una página que no es un entero desde 1', () => {
-      for (const page of ['0', '-1', '1.5', 'abc', '', ' 2', '1e3', '0x10', '9999999999', ['1', '2'], { a: '1' }, 2, null]) {
+    it('rechaza una página que no es un entero entre 1 y 999999999', () => {
+      for (const page of ['0', '-1', '1.5', 'abc', '', ' 2', '+1', '01', '1e3', '0x10', '1000000000', '9999999999', ['1', '2'], { a: '1' }, 2, null]) {
         expect(() => parsePagination({ page }), JSON.stringify(page))
-          .to.throw(AppError, 'page')
+          .to.throw(AppError, 'El parámetro page debe ser un número entero entre 1 y 999999999')
           .that.includes({ code: 'INVALID_PAGINATION', statusCode: 400 });
       }
     });

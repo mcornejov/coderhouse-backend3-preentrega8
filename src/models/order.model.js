@@ -43,7 +43,10 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-orderSchema.index({ status: 1, createdAt: -1 });
+// Índices de los listados: entregan cada página ya ordenada (fecha de creación y `_id` como
+// desempate), con o sin filtro por estado
+orderSchema.index({ createdAt: -1, _id: -1 });
+orderSchema.index({ status: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ customer: 1 });
 
 const OrderModel = mongoose.model('Order', orderSchema);

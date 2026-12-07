@@ -31,8 +31,10 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// Acompaña al listado por rol, del más nuevo al más antiguo
-userSchema.index({ role: 1, createdAt: -1 });
+// Los listados se ordenan por fecha de creación, con `_id` como desempate: con estos índices
+// MongoDB entrega cada página ya ordenada, con o sin filtro por rol, sin recorrer la colección
+userSchema.index({ createdAt: -1, _id: -1 });
+userSchema.index({ role: 1, createdAt: -1, _id: -1 });
 
 const UserModel = mongoose.model('User', userSchema);
 

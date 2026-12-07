@@ -182,7 +182,8 @@ describe('API de productos (/api/products)', () => {
       expect(response.body.payload._id).to.equal(creado._id);
 
       expectError(await request(app).get(`/api/products/${creado._id}`), 404, 'PRODUCT_NOT_FOUND');
-      expect((await request(app).get('/api/products?status=all')).body.payload).to.have.length(0);
+      // Ni aparece en el listado ni cuenta en su total
+      expect((await request(app).get('/api/products?status=all')).body).to.deep.equal(EMPTY_PAGE);
 
       const documento = await ProductModel.findById(creado._id);
       expect(documento.deletedAt).to.be.instanceOf(Date);

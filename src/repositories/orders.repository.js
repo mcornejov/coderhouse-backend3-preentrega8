@@ -38,7 +38,8 @@ export class OrdersRepository {
    * @returns {Promise<{ items: object[], total: number }>}
    */
   async getPage({ status } = {}, { skip, limit }) {
-    const filtro = status === undefined ? {} : { status };
+    const sinFiltro = status === undefined;
+    const filtro = sinFiltro ? {} : { status };
 
     const [items, total] = await Promise.all([
       this.#model
@@ -49,7 +50,8 @@ export class OrdersRepository {
         .skip(skip)
         .limit(limit)
         .lean(),
-      this.#model.countDocuments(filtro),
+      // Sin filtro, el total sale de los datos de la colección, sin recorrerla
+      sinFiltro ? this.#model.estimatedDocumentCount() : this.#model.countDocuments(filtro),
     ]);
     return { items, total };
   }

@@ -22,7 +22,10 @@ const deliverySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-deliverySchema.index({ status: 1, createdAt: -1 });
+// Índices de los listados: entregan cada página ya ordenada (fecha de creación y `_id` como
+// desempate), con o sin filtro por estado
+deliverySchema.index({ createdAt: -1, _id: -1 });
+deliverySchema.index({ status: 1, createdAt: -1, _id: -1 });
 deliverySchema.index({ driver: 1 });
 
 const DeliveryModel = mongoose.model('Delivery', deliverySchema);

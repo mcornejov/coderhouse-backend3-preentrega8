@@ -31,7 +31,10 @@ const productSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-productSchema.index({ deletedAt: 1, status: 1, createdAt: -1 });
+// Índices de los listados: todos filtran los productos no eliminados y ordenan por fecha de
+// creación, con `_id` como desempate; el segundo sirve además al filtro por estado
+productSchema.index({ deletedAt: 1, createdAt: -1, _id: -1 });
+productSchema.index({ deletedAt: 1, status: 1, createdAt: -1, _id: -1 });
 
 const ProductModel = mongoose.model('Product', productSchema);
 

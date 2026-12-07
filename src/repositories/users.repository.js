@@ -57,11 +57,13 @@ export class UsersRepository {
    * @returns {Promise<{ items: object[], total: number }>}
    */
   async getPage({ role } = {}, { skip, limit }) {
-    const filtro = role === undefined ? {} : { role };
+    const sinFiltro = role === undefined;
+    const filtro = sinFiltro ? {} : { role };
 
     const [items, total] = await Promise.all([
       this.#model.find(filtro).select(PUBLIC_PROJECTION).sort(DEFAULT_SORT).skip(skip).limit(limit).lean(),
-      this.#model.countDocuments(filtro),
+      // Sin filtro, el total sale de los datos de la colección, sin recorrerla
+      sinFiltro ? this.#model.estimatedDocumentCount() : this.#model.countDocuments(filtro),
     ]);
     return { items, total };
   }

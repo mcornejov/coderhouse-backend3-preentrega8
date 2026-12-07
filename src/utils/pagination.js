@@ -1,7 +1,8 @@
 import { PAGINATION } from '../constants/index.js';
 import { AppError, ERRORS } from '../errors/index.js';
 
-// Un entero positivo escrito solo con dígitos; el largo acotado evita números fuera de rango
+// Un entero positivo escrito solo con dígitos. El largo acotado evita números fuera de rango:
+// nueve dígitos es justamente PAGINATION.MAX_PAGE
 const POSITIVE_INTEGER = /^[1-9]\d{0,8}$/;
 
 /** Lee un parámetro de paginación de la URL; devuelve null si no es un entero positivo. */
@@ -15,15 +16,17 @@ function toPositiveInteger(valor) {
  *
  * @param {{ page?: unknown, limit?: unknown }} [query] valores tal como llegan en la URL
  * @returns {{ page: number, limit: number, skip: number }} `skip`: documentos que se saltan
- * @throws {AppError} INVALID_PAGINATION si `page` no es un entero desde 1 o `limit` no está
- *   entre 1 y el máximo permitido
+ * @throws {AppError} INVALID_PAGINATION si `page` o `limit` no son enteros entre 1 y su máximo
  */
 export function parsePagination({ page, limit } = {}) {
   const pagina = page === undefined ? PAGINATION.DEFAULT_PAGE : toPositiveInteger(page);
   const tamano = limit === undefined ? PAGINATION.DEFAULT_LIMIT : toPositiveInteger(limit);
 
   if (pagina === null) {
-    throw new AppError(ERRORS.INVALID_PAGINATION, 'El parámetro page debe ser un número entero desde 1');
+    throw new AppError(
+      ERRORS.INVALID_PAGINATION,
+      `El parámetro page debe ser un número entero entre 1 y ${PAGINATION.MAX_PAGE}`,
+    );
   }
   if (tamano === null || tamano > PAGINATION.MAX_LIMIT) {
     throw new AppError(

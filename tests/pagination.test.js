@@ -1,6 +1,10 @@
 import { expect } from 'chai';
 import request from 'supertest';
 import app from '../src/app.js';
+import UserModel from '../src/models/user.model.js';
+import OrderModel from '../src/models/order.model.js';
+import DeliveryModel from '../src/models/delivery.model.js';
+import ProductModel from '../src/models/product.model.js';
 import { DELIVERY_STATUS, ORDER_STATUS, PRODUCT_STATUS, USER_ROLES } from '../src/constants/index.js';
 import { expectError, PAGE_KEYS } from './helpers/api.js';
 import { validProduct } from './helpers/data.js';
@@ -121,6 +125,35 @@ describe('Paginación de los listados', () => {
       });
     });
   }
+
+  describe('índices', () => {
+    const ORDEN = { createdAt: -1, _id: -1 };
+    const CONSULTAS = [
+      ['usuarios sin filtro', UserModel, {}],
+      ['usuarios por rol', UserModel, { role: USER_ROLES.DRIVER }],
+      ['pedidos sin filtro', OrderModel, {}],
+      ['pedidos por estado', OrderModel, { status: ORDER_STATUS.ASSIGNED }],
+      ['entregas sin filtro', DeliveryModel, {}],
+      ['entregas por estado', DeliveryModel, { status: DELIVERY_STATUS.PENDING }],
+      ['productos no eliminados', ProductModel, { deletedAt: null }],
+      ['productos por estado', ProductModel, { deletedAt: null, status: PRODUCT_STATUS.AVAILABLE }],
+    ];
+
+    /** Etapas del plan con que MongoDB resuelve una consulta, de la última a la primera. */
+    const etapasDe = (plan) => (plan ? [plan.stage, ...etapasDe(plan.inputStage)] : []);
+
+    it('cada listado lee su página ya ordenada desde un índice, sin recorrer ni ordenar la colección', async () => {
+      for (const [nombre, modelo, filtro] of CONSULTAS) {
+        await modelo.init();
+        const explicacion = await modelo.find(filtro).sort(ORDEN).skip(5).limit(5).explain('queryPlanner');
+        const etapas = etapasDe(explicacion.queryPlanner.winningPlan);
+
+        expect(etapas, nombre).to.include('IXSCAN');
+        expect(etapas, nombre).to.not.include('COLLSCAN');
+        expect(etapas, nombre).to.not.include('SORT');
+      }
+    });
+  });
 
   describe('paginación junto con los filtros', () => {
     for (const { ruta, query, total, campo, valor } of FILTRADOS) {
