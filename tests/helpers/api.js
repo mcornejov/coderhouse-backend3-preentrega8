@@ -49,3 +49,16 @@ export async function advanceOrder(orderId, ...estados) {
     expect((await changeOrderStatus(orderId, estado)).status, estado).to.equal(200);
   }
 }
+
+/** Campos de la respuesta de un listado: la página en `payload` y su posición. */
+export const PAGE_KEYS = Object.freeze(['status', 'page', 'limit', 'total', 'totalPages', 'payload']);
+
+/** Respuesta de un listado sin resultados, con la paginación por defecto. */
+export const EMPTY_PAGE = Object.freeze({
+  status: 'success',
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 0,
+  payload: [],
+});

@@ -1,5 +1,4 @@
 import ProductModel from '../models/product.model.js';
-import { LIST_MAX_RESULTS } from '../constants/index.js';
 import { isObjectId } from './objectId.js';
 
 // Campos internos que nunca salen del repository
@@ -32,20 +31,21 @@ export class ProductsRepository {
   }
 
   /**
-   * Lista productos no eliminados, ordenados del más nuevo al más antiguo.
-   * @param {{ status?: string }} [criterios] sin `status` devuelve los de cualquier estado
-   * @returns {Promise<object[]>}
+   * Entrega una página de productos no eliminados, del más nuevo al más antiguo, y cuántos
+   * cumplen el filtro.
+   * @param {{ status?: string }} criterios sin `status` cuenta los de cualquier estado
+   * @param {{ skip: number, limit: number }} pagina documentos que se saltan y tamaño de la página
+   * @returns {Promise<{ items: object[], total: number }>}
    */
-  async getAll({ status } = {}) {
+  async getPage({ status } = {}, { skip, limit }) {
     const filtro = { ...NOT_DELETED };
     if (status !== undefined) filtro.status = status;
 
-    return this.#model
-      .find(filtro)
-      .select(PUBLIC_PROJECTION)
-      .sort(DEFAULT_SORT)
-      .limit(LIST_MAX_RESULTS)
-      .lean();
+    const [items, total] = await Promise.all([
+      this.#model.find(filtro).select(PUBLIC_PROJECTION).sort(DEFAULT_SORT).skip(skip).limit(limit).lean(),
+      this.#model.countDocuments(filtro),
+    ]);
+    return { items, total };
   }
 
   /**

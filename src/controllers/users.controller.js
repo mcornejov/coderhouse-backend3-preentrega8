@@ -1,5 +1,5 @@
 import { usersService } from '../services/users.service.js';
-import { sendSuccess } from '../utils/responses.js';
+import { sendPage, sendSuccess } from '../utils/responses.js';
 
 /**
  * Puerta de entrada HTTP de usuarios: toma los datos de la petición, delega en el service
@@ -14,7 +14,8 @@ export class UsersController {
   }
 
   list = async (req, res) => {
-    sendSuccess(res, await this.#service.list({ role: req.query.role }));
+    const { role, page, limit } = req.query;
+    sendPage(res, await this.#service.list({ role, page, limit }));
   };
 
   getById = async (req, res) => {

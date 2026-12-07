@@ -35,7 +35,7 @@ export class UsersRepository {
   }
 
   /**
-   * Lista usuarios, del más nuevo al más antiguo.
+   * Lista usuarios, del más nuevo al más antiguo, hasta el tope de una consulta interna.
    * @param {{ role?: string }} [criterios] sin `role` devuelve los de cualquier rol
    * @returns {Promise<object[]>}
    */
@@ -48,6 +48,22 @@ export class UsersRepository {
       .sort(DEFAULT_SORT)
       .limit(LIST_MAX_RESULTS)
       .lean();
+  }
+
+  /**
+   * Entrega una página de usuarios, del más nuevo al más antiguo, y cuántos cumplen el filtro.
+   * @param {{ role?: string }} criterios sin `role` cuenta los de cualquier rol
+   * @param {{ skip: number, limit: number }} pagina documentos que se saltan y tamaño de la página
+   * @returns {Promise<{ items: object[], total: number }>}
+   */
+  async getPage({ role } = {}, { skip, limit }) {
+    const filtro = role === undefined ? {} : { role };
+
+    const [items, total] = await Promise.all([
+      this.#model.find(filtro).select(PUBLIC_PROJECTION).sort(DEFAULT_SORT).skip(skip).limit(limit).lean(),
+      this.#model.countDocuments(filtro),
+    ]);
+    return { items, total };
   }
 
   /**

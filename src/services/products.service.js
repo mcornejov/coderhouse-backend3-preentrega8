@@ -1,6 +1,7 @@
 import { productsRepository } from '../repositories/products.repository.js';
 import { PRODUCT_LIMITS, PRODUCT_STATUS, PRODUCT_STATUS_FILTER_ALL } from '../constants/index.js';
 import { AppError, ERRORS } from '../errors/index.js';
+import { parsePagination, toPage } from '../utils/pagination.js';
 import {
   isNonNegativeInteger,
   isNonNegativeNumber,
@@ -35,18 +36,22 @@ export class ProductsService {
   /**
    * Lista productos. Por defecto solo los disponibles: quien consulta el catálogo
    * no debería ver productos que no puede pedir.
-   * @param {{ status?: string }} [query] `available`, `out_of_stock` o `all`
-   * @returns {Promise<object[]>}
+   * @param {{ status?: string, page?: string, limit?: string }} [query] `status`: `available`,
+   *   `out_of_stock` o `all`; y la página pedida
+   * @returns {Promise<{ items: object[], page: number, limit: number, total: number,
+   *   totalPages: number }>}
+   * @throws {AppError} INVALID_PAGINATION, o VALIDATION_ERROR si el estado no existe
    */
   async list(query = {}) {
-    const { status } = query;
+    const { status = PRODUCT_STATUS.AVAILABLE } = query;
+    const pagina = parsePagination(query);
 
-    if (status === undefined) return this.#repository.getAll({ status: PRODUCT_STATUS.AVAILABLE });
-    if (status === PRODUCT_STATUS_FILTER_ALL) return this.#repository.getAll();
-    if (Object.values(PRODUCT_STATUS).includes(status)) return this.#repository.getAll({ status });
-
-    const admitidos = [...Object.values(PRODUCT_STATUS), PRODUCT_STATUS_FILTER_ALL].join(', ');
-    throw new AppError(ERRORS.VALIDATION_ERROR, `El filtro status debe ser uno de: ${admitidos}`);
+    const admitidos = [...Object.values(PRODUCT_STATUS), PRODUCT_STATUS_FILTER_ALL];
+    if (!admitidos.includes(status)) {
+      throw new AppError(ERRORS.VALIDATION_ERROR, `El filtro status debe ser uno de: ${admitidos.join(', ')}`);
+    }
+    const filtro = status === PRODUCT_STATUS_FILTER_ALL ? {} : { status };
+    return toPage(await this.#repository.getPage(filtro, pagina), pagina);
   }
 
   /**

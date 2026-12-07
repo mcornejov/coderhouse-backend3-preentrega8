@@ -15,7 +15,7 @@ function fakeRepository(respuestas = {}) {
   return {
     llamadas,
     isValidId: (id) => typeof id === 'string' && id.length === 24,
-    getAll: metodo('getAll', () => []),
+    getPage: metodo('getPage', () => ({ items: [], total: 0 })),
     getById: metodo('getById', () => null),
     create: metodo('create', (datos) => ({ _id: UNKNOWN_ID, ...datos })),
     updateById: metodo('updateById', (id, cambios) => ({ _id: id, ...cambios })),
@@ -48,21 +48,22 @@ describe('ProductsService (sin base de datos)', () => {
       const repository = fakeRepository();
       await new ProductsService(repository).list();
 
-      expect(repository.llamadas[0].args).to.deep.equal([{ status: PRODUCT_STATUS.AVAILABLE }]);
+      expect(repository.llamadas[0].args[0]).to.deep.equal({ status: PRODUCT_STATUS.AVAILABLE });
+      expect(repository.llamadas[0].args[1]).to.deep.equal({ page: 1, limit: 10, skip: 0 });
     });
 
     it('con status=all no filtra por estado', async () => {
       const repository = fakeRepository();
       await new ProductsService(repository).list({ status: PRODUCT_STATUS_FILTER_ALL });
 
-      expect(repository.llamadas[0].args).to.deep.equal([]);
+      expect(repository.llamadas[0].args[0]).to.deep.equal({});
     });
 
     it('con status=out_of_stock pide los agotados', async () => {
       const repository = fakeRepository();
       await new ProductsService(repository).list({ status: PRODUCT_STATUS.OUT_OF_STOCK });
 
-      expect(repository.llamadas[0].args).to.deep.equal([{ status: PRODUCT_STATUS.OUT_OF_STOCK }]);
+      expect(repository.llamadas[0].args[0]).to.deep.equal({ status: PRODUCT_STATUS.OUT_OF_STOCK });
     });
 
     it('rechaza un status desconocido sin consultar el repository', async () => {

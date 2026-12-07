@@ -14,6 +14,7 @@ import {
 } from '../constants/index.js';
 import { AppError, ERRORS } from '../errors/index.js';
 import { isEmail, isPlainObject, isTextBetween, pickDefined } from '../utils/validators.js';
+import { parsePagination, toPage } from '../utils/pagination.js';
 import { logger as appLogger } from '../utils/logger.js';
 
 const CREATE_FIELDS = Object.freeze(['firstName', 'lastName', 'email', 'password', 'role']);
@@ -64,16 +65,19 @@ export class UsersService {
   }
 
   /**
-   * @param {{ role?: string }} [query] rol por el que filtrar; sin él devuelve todos
-   * @returns {Promise<object[]>}
+   * @param {{ role?: string, page?: string, limit?: string }} [query] rol por el que filtrar (sin
+   *   él cuentan todos) y página pedida
+   * @returns {Promise<{ items: object[], page: number, limit: number, total: number,
+   *   totalPages: number }>}
+   * @throws {AppError} INVALID_PAGINATION o INVALID_USER_ROLE
    */
   async list(query = {}) {
     const { role } = query;
-    if (role === undefined) return this.#repository.getAll();
-    if (!ROLES.includes(role)) {
+    const pagina = parsePagination(query);
+    if (role !== undefined && !ROLES.includes(role)) {
       throw new AppError(ERRORS.INVALID_USER_ROLE, `El filtro role debe ser uno de: ${ROLES.join(', ')}`);
     }
-    return this.#repository.getAll({ role });
+    return toPage(await this.#repository.getPage({ role }, pagina), pagina);
   }
 
   /**

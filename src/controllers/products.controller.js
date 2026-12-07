@@ -1,5 +1,5 @@
 import { productsService } from '../services/products.service.js';
-import { sendSuccess } from '../utils/responses.js';
+import { sendPage, sendSuccess } from '../utils/responses.js';
 
 /**
  * Puerta de entrada HTTP de productos: toma los datos de la petición, delega en el service
@@ -17,7 +17,8 @@ export class ProductsController {
   }
 
   list = async (req, res) => {
-    sendSuccess(res, await this.#service.list({ status: req.query.status }));
+    const { status, page, limit } = req.query;
+    sendPage(res, await this.#service.list({ status, page, limit }));
   };
 
   getById = async (req, res) => {

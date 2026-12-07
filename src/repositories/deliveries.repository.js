@@ -1,5 +1,4 @@
 import DeliveryModel from '../models/delivery.model.js';
-import { LIST_MAX_RESULTS } from '../constants/index.js';
 import { isObjectId } from './objectId.js';
 import { AppError, ERRORS } from '../errors/index.js';
 
@@ -36,21 +35,28 @@ export class DeliveriesRepository {
   }
 
   /**
-   * Lista entregas, de la más nueva a la más antigua, con el resumen de su pedido y repartidor.
-   * @param {{ status?: string }} [criterios] sin `status` devuelve las de cualquier estado
-   * @returns {Promise<object[]>}
+   * Entrega una página de entregas, de la más nueva a la más antigua y con el resumen de su
+   * pedido y de su repartidor, y cuántas cumplen el filtro.
+   * @param {{ status?: string }} criterios sin `status` cuenta las de cualquier estado
+   * @param {{ skip: number, limit: number }} pagina documentos que se saltan y tamaño de la página
+   * @returns {Promise<{ items: object[], total: number }>}
    */
-  async getAll({ status } = {}) {
+  async getPage({ status } = {}, { skip, limit }) {
     const filtro = status === undefined ? {} : { status };
 
-    return this.#model
-      .find(filtro)
-      .select(PUBLIC_PROJECTION)
-      .populate(ORDER_SUMMARY)
-      .populate(DRIVER_SUMMARY)
-      .sort(DEFAULT_SORT)
-      .limit(LIST_MAX_RESULTS)
-      .lean();
+    const [items, total] = await Promise.all([
+      this.#model
+        .find(filtro)
+        .select(PUBLIC_PROJECTION)
+        .populate(ORDER_SUMMARY)
+        .populate(DRIVER_SUMMARY)
+        .sort(DEFAULT_SORT)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      this.#model.countDocuments(filtro),
+    ]);
+    return { items, total };
   }
 
   /**

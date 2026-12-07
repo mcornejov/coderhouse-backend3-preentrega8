@@ -182,7 +182,14 @@ export const UPLOAD_LIMITS = Object.freeze({
 /** Costo del hash de contraseñas (rondas de bcrypt). */
 export const PASSWORD_SALT_ROUNDS = 10;
 
-/** Cantidad máxima de documentos que devuelve un listado. */
+/** Paginación de los listados: página y tamaño por defecto, y tamaño máximo de una página. */
+export const PAGINATION = Object.freeze({
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 10,
+  MAX_LIMIT: 100,
+});
+
+/** Cantidad máxima de documentos que entrega una consulta interna sin paginar. */
 export const LIST_MAX_RESULTS = 100;
 
 /** Tamaño máximo del cuerpo JSON de una petición. */

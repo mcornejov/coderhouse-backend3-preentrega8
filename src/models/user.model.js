@@ -31,6 +31,9 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Acompaña al listado por rol, del más nuevo al más antiguo
+userSchema.index({ role: 1, createdAt: -1 });
+
 const UserModel = mongoose.model('User', userSchema);
 
 export default UserModel;

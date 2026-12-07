@@ -4,7 +4,7 @@ paths:
       tags: [Orders]
       summary: Listar pedidos
       operationId: listOrders
-      description: Devuelve hasta 100 pedidos, del más nuevo al más antiguo, cada uno con el resumen de su cliente.
+      description: Devuelve los pedidos, del más nuevo al más antiguo, cada uno con el resumen de su cliente. Admite filtrar por estado. Los resultados van paginados; sin parámetros se devuelve la primera página, de 10 resultados.
       parameters:
         - name: status
           in: query
@@ -12,20 +12,24 @@ paths:
           description: Devuelve solo los pedidos en este estado.
           schema:
             $ref: '#/components/schemas/OrderStatus'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Lista de pedidos.
+          description: Una página de pedidos, con su posición y el total de resultados.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderListResponse'
         '400':
-          description: El estado indicado en el filtro no existe.
+          description: El estado indicado en el filtro no existe, o `page` o `limit` no son válidos.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
+                INVALID_PAGINATION:
+                  $ref: '#/components/examples/INVALID_PAGINATION'
                 INVALID_ORDER_STATUS:
                   $ref: '#/components/examples/INVALID_ORDER_STATUS'
         '500':

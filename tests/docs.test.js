@@ -249,7 +249,8 @@ describe('Documentación Swagger (/api/docs)', () => {
         expect(exitosa, id).to.be.a('number');
 
         const { schema, example } = operation.responses[exitosa].content[JSON_TYPE];
-        const payload = schema.allOf?.[1]?.properties?.payload;
+        // La envoltura común también declara `payload`: el de la entidad es el último que lo define
+        const payload = schema.allOf?.findLast((parte) => parte.properties?.payload)?.properties.payload;
         const ejemplo = example ?? schema.example ?? payload?.example ?? payload?.items?.example;
         expect(ejemplo, `${id}: la respuesta exitosa no tiene ejemplo que mostrar`).to.be.an('object');
 
@@ -637,6 +638,7 @@ describe('Documentación Swagger (/api/docs)', () => {
 
       /** Casos que valen para cualquier endpoint que documente ese código. */
       const GENERALES = {
+        INVALID_PAGINATION: ({ method, ruta }) => enviar(method, `${ruta}?limit=0`),
         INVALID_ID: ({ method, ruta }) => enviar(method, conIds(ruta, 'abc'), method === 'get' ? undefined : {}),
         BAD_REQUEST: ({ method, ruta }) => enviar(method, conIds(ruta, '%E0%A4%A')),
         INVALID_JSON: ({ method, ruta }) =>

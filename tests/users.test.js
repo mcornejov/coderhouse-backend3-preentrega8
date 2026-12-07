@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 import app from '../src/app.js';
 import UserModel from '../src/models/user.model.js';
 import { USER_ROLES } from '../src/constants/index.js';
-import { assignDriver, createOrder, createUser, expectError } from './helpers/api.js';
+import { assignDriver, createOrder, createUser, EMPTY_PAGE, PAGE_KEYS, expectError } from './helpers/api.js';
 import { UNKNOWN_ID, validUser } from './helpers/data.js';
 import { clearDatabase } from './helpers/database.js';
 
@@ -123,7 +123,7 @@ describe('API de usuarios (/api/users)', () => {
       const response = await request(app).get('/api/users');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(response.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('lista los usuarios con sus datos y sin la contraseña', async () => {
@@ -133,7 +133,7 @@ describe('API de usuarios (/api/users)', () => {
       const response = await request(app).get('/api/users');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.have.all.keys('status', 'payload');
+      expect(response.body).to.have.all.keys(PAGE_KEYS);
       expect(response.body.status).to.equal('success');
       expect(response.body.payload).to.have.deep.members([cliente, repartidor]);
       for (const usuario of response.body.payload) {
@@ -153,7 +153,7 @@ describe('API de usuarios (/api/users)', () => {
       expect(repartidores.body.payload.map((usuario) => usuario.email)).to.deep.equal([
         'diego.perez@test.com',
       ]);
-      expect(administradores.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(administradores.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('responde 400 INVALID_USER_ROLE si se filtra por un rol que no existe', async () => {

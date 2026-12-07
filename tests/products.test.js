@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../src/app.js';
 import ProductModel from '../src/models/product.model.js';
 import { PRODUCT_STATUS } from '../src/constants/index.js';
-import { expectError } from './helpers/api.js';
+import { EMPTY_PAGE, expectError } from './helpers/api.js';
 import { UNKNOWN_ID, validProduct } from './helpers/data.js';
 import { clearDatabase } from './helpers/database.js';
 
@@ -76,7 +76,7 @@ describe('API de productos (/api/products)', () => {
       const response = await request(app).get('/api/products');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(response.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('por defecto devuelve solo los productos disponibles', async () => {

@@ -13,7 +13,7 @@ function fakeRepository(respuestas = {}) {
   return {
     llamadas,
     isValidId: (id) => typeof id === 'string' && id.length === 24,
-    getAll: metodo('getAll', () => []),
+    getPage: metodo('getPage', () => ({ items: [], total: 0 })),
     getById: metodo('getById', (id) => ({ _id: id, role: USER_ROLES.USER, isAvailable: true })),
     getByEmail: metodo('getByEmail', () => null),
     create: metodo('create', (datos) => ({ _id: UNKNOWN_ID, ...datos })),
@@ -125,11 +125,22 @@ describe('UsersService (sin base de datos)', () => {
   });
 
   describe('list', () => {
-    it('sin filtro pide todos los usuarios', async () => {
+    it('sin parámetros pide la primera página, de 10 usuarios y sin filtro', async () => {
       const repository = fakeRepository();
-      await crearService(repository).list();
+      const pagina = await crearService(repository).list();
 
-      expect(repository.llamadas[0].args).to.deep.equal([]);
+      expect(repository.llamadas[0].args).to.deep.equal([{ role: undefined }, { page: 1, limit: 10, skip: 0 }]);
+      expect(pagina).to.deep.equal({ items: [], page: 1, limit: 10, total: 0, totalPages: 0 });
+    });
+
+    it('pide al repository solo la página solicitada y calcula el total de páginas', async () => {
+      const usuarios = [{ _id: 'a' }, { _id: 'b' }];
+      const repository = fakeRepository({ getPage: { items: usuarios, total: 12 } });
+
+      const pagina = await crearService(repository).list({ page: '3', limit: '5' });
+
+      expect(repository.llamadas[0].args[1]).to.deep.equal({ page: 3, limit: 5, skip: 10 });
+      expect(pagina).to.deep.equal({ items: usuarios, page: 3, limit: 5, total: 12, totalPages: 3 });
     });
 
     it('filtra por un rol válido y rechaza uno desconocido', async () => {
@@ -137,8 +148,15 @@ describe('UsersService (sin base de datos)', () => {
       const service = crearService(repository);
 
       await service.list({ role: USER_ROLES.ADMIN });
-      expect(repository.llamadas[0].args).to.deep.equal([{ role: USER_ROLES.ADMIN }]);
+      expect(repository.llamadas[0].args[0]).to.deep.equal({ role: USER_ROLES.ADMIN });
       expect((await capturar(service.list({ role: 'jefe' }))).code).to.equal('INVALID_USER_ROLE');
+    });
+
+    it('rechaza una paginación inválida sin consultar el repository', async () => {
+      const repository = fakeRepository();
+
+      expect((await capturar(crearService(repository).list({ limit: '500' }))).code).to.equal('INVALID_PAGINATION');
+      expect(repository.llamadas).to.have.length(0);
     });
   });
 

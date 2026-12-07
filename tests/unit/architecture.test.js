@@ -250,6 +250,9 @@ describe('Constantes del dominio', () => {
       'UPLOAD_FIELDS',
       'UPLOAD_MIME_TYPES',
       'UPLOAD_LIMITS',
+      'DEFAULT_LOG_LEVEL',
+      'DATABASE_STATE',
+      'PAGINATION',
     ];
     for (const nombre of diccionarios) {
       expect(Object.isFrozen(constants[nombre]), nombre).to.equal(true);

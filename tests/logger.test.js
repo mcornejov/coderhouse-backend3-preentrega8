@@ -130,8 +130,8 @@ describe('Logger: /loggerTest y registro de eventos de la API', () => {
     });
 
     it('una falla inesperada queda como error, con el mensaje original y la traza que el cliente no ve', async () => {
-      const original = ordersRepository.getAll;
-      ordersRepository.getAll = async () => {
+      const original = ordersRepository.getPage;
+      ordersRepository.getPage = async () => {
         throw new Error('conexión perdida con la base');
       };
 
@@ -139,7 +139,7 @@ describe('Logger: /loggerTest y registro de eventos de la API', () => {
       try {
         response = await request(app).get('/api/orders');
       } finally {
-        ordersRepository.getAll = original;
+        ordersRepository.getPage = original;
       }
 
       expect(response.status).to.equal(500);

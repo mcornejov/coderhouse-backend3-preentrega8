@@ -5,7 +5,7 @@ import DeliveryModel from '../src/models/delivery.model.js';
 import UserModel from '../src/models/user.model.js';
 import { deliveriesRepository } from '../src/repositories/deliveries.repository.js';
 import { DELIVERY_PRIORITY, DELIVERY_STATUS, ORDER_STATUS, USER_ROLES } from '../src/constants/index.js';
-import { advanceOrder, assignDriver, createOrder, createUser, expectError } from './helpers/api.js';
+import { advanceOrder, assignDriver, createOrder, createUser, EMPTY_PAGE, expectError } from './helpers/api.js';
 import { UNKNOWN_ID } from './helpers/data.js';
 import { clearDatabase } from './helpers/database.js';
 
@@ -52,7 +52,7 @@ describe('API de entregas (/api/deliveries)', () => {
       const response = await request(app).get('/api/deliveries');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(response.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('lista las entregas con el resumen de su pedido y de su repartidor', async () => {

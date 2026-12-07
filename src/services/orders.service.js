@@ -15,6 +15,7 @@ import {
   USER_ROLES,
 } from '../constants/index.js';
 import { AppError, ERRORS } from '../errors/index.js';
+import { parsePagination, toPage } from '../utils/pagination.js';
 import { calculateOrderTotal } from '../utils/orders.js';
 import { logger as appLogger } from '../utils/logger.js';
 import {
@@ -69,15 +70,17 @@ export class OrdersService {
   }
 
   /**
-   * @param {{ status?: string }} [query] estado por el que filtrar; sin él devuelve todos
-   * @returns {Promise<object[]>}
-   * @throws {AppError} INVALID_ORDER_STATUS si el estado no existe
+   * @param {{ status?: string, page?: string, limit?: string }} [query] estado por el que filtrar
+   *   (sin él cuentan todos) y página pedida
+   * @returns {Promise<{ items: object[], page: number, limit: number, total: number,
+   *   totalPages: number }>}
+   * @throws {AppError} INVALID_PAGINATION, o INVALID_ORDER_STATUS si el estado no existe
    */
   async list(query = {}) {
     const { status } = query;
-    if (status === undefined) return this.#repository.getAll();
-    this.#assertKnownStatus(status);
-    return this.#repository.getAll({ status });
+    const pagina = parsePagination(query);
+    if (status !== undefined) this.#assertKnownStatus(status);
+    return toPage(await this.#repository.getPage({ status }, pagina), pagina);
   }
 
   /**

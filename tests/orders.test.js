@@ -5,14 +5,7 @@ import DeliveryModel from '../src/models/delivery.model.js';
 import UserModel from '../src/models/user.model.js';
 import { deliveriesRepository } from '../src/repositories/deliveries.repository.js';
 import { DELIVERY_PRIORITY, DELIVERY_STATUS, ORDER_STATUS, USER_ROLES } from '../src/constants/index.js';
-import {
-  advanceOrder,
-  assignDriver,
-  changeOrderStatus,
-  createOrder,
-  createUser,
-  expectError,
-} from './helpers/api.js';
+import { advanceOrder, assignDriver, changeOrderStatus, createOrder, createUser, EMPTY_PAGE, PAGE_KEYS, expectError } from './helpers/api.js';
 import { UNKNOWN_ID, validOrder } from './helpers/data.js';
 import { clearDatabase } from './helpers/database.js';
 
@@ -50,7 +43,7 @@ describe('API de pedidos (/api/orders)', () => {
       const response = await request(app).get('/api/orders');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(response.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('lista los pedidos con sus items, su total y el resumen de su cliente', async () => {
@@ -63,7 +56,7 @@ describe('API de pedidos (/api/orders)', () => {
       const response = await request(app).get('/api/orders');
 
       expect(response.status).to.equal(200);
-      expect(response.body).to.have.all.keys('status', 'payload');
+      expect(response.body).to.have.all.keys(PAGE_KEYS);
       expect(response.body.status).to.equal('success');
       expect(response.body.payload.map((pedido) => pedido._id)).to.have.members([primero._id, segundo._id]);
       for (const pedido of response.body.payload) {
@@ -94,7 +87,7 @@ describe('API de pedidos (/api/orders)', () => {
       expect(asignados.body.payload.map((pedido) => pedido._id)).to.deep.equal([asignado._id]);
       expect(creados.body.payload).to.have.length(2);
       expect(creados.body.payload.every((pedido) => pedido.status === ORDER_STATUS.CREATED)).to.equal(true);
-      expect(entregados.body).to.deep.equal({ status: 'success', payload: [] });
+      expect(entregados.body).to.deep.equal(EMPTY_PAGE);
     });
 
     it('responde 400 INVALID_ORDER_STATUS si se filtra por un estado que no existe', async () => {

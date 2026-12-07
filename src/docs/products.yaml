@@ -4,7 +4,7 @@ paths:
       tags: [Products]
       summary: Listar productos
       operationId: listProducts
-      description: Por defecto devuelve solo los productos disponibles. Nunca incluye los eliminados.
+      description: Por defecto devuelve solo los productos disponibles. Nunca incluye los eliminados. Los resultados van paginados; sin parámetros se devuelve la primera página, de 10 resultados.
       parameters:
         - name: status
           in: query
@@ -14,20 +14,24 @@ paths:
             type: string
             enum: [available, out_of_stock, all]
             default: available
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Lista de productos (hasta 100).
+          description: Una página de productos, con su posición y el total de resultados.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductListResponse'
         '400':
-          description: El valor del filtro no es válido.
+          description: El valor del filtro no es válido, o `page` o `limit` no son válidos.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
+                INVALID_PAGINATION:
+                  $ref: '#/components/examples/INVALID_PAGINATION'
                 VALIDATION_ERROR:
                   summary: Filtro inválido
                   value:

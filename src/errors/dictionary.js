@@ -6,6 +6,7 @@ const DEFINITIONS = [
   // Datos de la petición
   ['VALIDATION_ERROR', 400, 'Los datos enviados no son válidos'],
   ['INVALID_ID', 400, 'El identificador no tiene un formato válido'],
+  ['INVALID_PAGINATION', 400, 'Los parámetros de paginación no son válidos'],
   ['INVALID_JSON', 400, 'El cuerpo de la petición no es un JSON válido'],
   ['BAD_REQUEST', 400, 'La petición no se pudo procesar'],
   ['PAYLOAD_TOO_LARGE', 413, 'El cuerpo de la petición supera el tamaño permitido'],

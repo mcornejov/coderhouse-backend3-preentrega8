@@ -1,5 +1,4 @@
 import OrderModel from '../models/order.model.js';
-import { LIST_MAX_RESULTS } from '../constants/index.js';
 import { isObjectId } from './objectId.js';
 
 const PUBLIC_PROJECTION = '-__v';
@@ -32,20 +31,27 @@ export class OrdersRepository {
   }
 
   /**
-   * Lista pedidos, del más nuevo al más antiguo, con el resumen de su cliente.
-   * @param {{ status?: string }} [criterios] sin `status` devuelve los de cualquier estado
-   * @returns {Promise<object[]>}
+   * Entrega una página de pedidos, del más nuevo al más antiguo y con el resumen de su cliente,
+   * y cuántos cumplen el filtro.
+   * @param {{ status?: string }} criterios sin `status` cuenta los de cualquier estado
+   * @param {{ skip: number, limit: number }} pagina documentos que se saltan y tamaño de la página
+   * @returns {Promise<{ items: object[], total: number }>}
    */
-  async getAll({ status } = {}) {
+  async getPage({ status } = {}, { skip, limit }) {
     const filtro = status === undefined ? {} : { status };
 
-    return this.#model
-      .find(filtro)
-      .select(PUBLIC_PROJECTION)
-      .populate(CUSTOMER_SUMMARY)
-      .sort(DEFAULT_SORT)
-      .limit(LIST_MAX_RESULTS)
-      .lean();
+    const [items, total] = await Promise.all([
+      this.#model
+        .find(filtro)
+        .select(PUBLIC_PROJECTION)
+        .populate(CUSTOMER_SUMMARY)
+        .sort(DEFAULT_SORT)
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      this.#model.countDocuments(filtro),
+    ]);
+    return { items, total };
   }
 
   /**

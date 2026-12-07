@@ -8,6 +8,7 @@ import {
   USER_ROLES,
 } from '../constants/index.js';
 import { AppError, ERRORS } from '../errors/index.js';
+import { parsePagination, toPage } from '../utils/pagination.js';
 import { isPlainObject } from '../utils/validators.js';
 import { logger as appLogger } from '../utils/logger.js';
 
@@ -40,20 +41,22 @@ export class DeliveriesService {
   }
 
   /**
-   * @param {{ status?: string }} [query] estado por el que filtrar; sin él devuelve todas
-   * @returns {Promise<object[]>}
-   * @throws {AppError} INVALID_DELIVERY_STATUS si el estado no existe
+   * @param {{ status?: string, page?: string, limit?: string }} [query] estado por el que filtrar
+   *   (sin él cuentan todas) y página pedida
+   * @returns {Promise<{ items: object[], page: number, limit: number, total: number,
+   *   totalPages: number }>}
+   * @throws {AppError} INVALID_PAGINATION, o INVALID_DELIVERY_STATUS si el estado no existe
    */
   async list(query = {}) {
     const { status } = query;
-    if (status === undefined) return this.#repository.getAll();
-    if (!STATUSES.includes(status)) {
+    const pagina = parsePagination(query);
+    if (status !== undefined && !STATUSES.includes(status)) {
       throw new AppError(
         ERRORS.INVALID_DELIVERY_STATUS,
         `El estado indicado no es válido para una entrega. Estados válidos: ${STATUSES.join(', ')}`,
       );
     }
-    return this.#repository.getAll({ status });
+    return toPage(await this.#repository.getPage({ status }, pagina), pagina);
   }
 
   /**

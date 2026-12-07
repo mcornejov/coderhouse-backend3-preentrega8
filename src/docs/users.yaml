@@ -4,7 +4,7 @@ paths:
       tags: [Users]
       summary: Listar usuarios
       operationId: listUsers
-      description: Devuelve hasta 100 usuarios, del más nuevo al más antiguo. Admite filtrar por rol.
+      description: Devuelve los usuarios, del más nuevo al más antiguo. Admite filtrar por rol. Los resultados van paginados; sin parámetros se devuelve la primera página, de 10 resultados.
       parameters:
         - name: role
           in: query
@@ -12,20 +12,24 @@ paths:
           description: Devuelve solo los usuarios con este rol.
           schema:
             $ref: '#/components/schemas/UserRole'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Lista de usuarios.
+          description: Una página de usuarios, con su posición y el total de resultados.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserListResponse'
         '400':
-          description: El rol indicado en el filtro no existe.
+          description: El rol indicado en el filtro no existe, o `page` o `limit` no son válidos.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
+                INVALID_PAGINATION:
+                  $ref: '#/components/examples/INVALID_PAGINATION'
                 INVALID_USER_ROLE:
                   summary: Rol inexistente
                   value:
