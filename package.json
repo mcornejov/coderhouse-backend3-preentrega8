@@ -1,7 +1,7 @@
 {
-  "name": "coderhouse-backend3-preentrega7",
-  "version": "0.7.0",
-  "description": "ShipNow API (Backend III, pre-entrega 7): API de logística con Express y MongoDB en capas, con carga de archivos con Multer (documentos de usuario y comprobantes de entrega), tests funcionales con Mocha, Chai y Supertest, documentación Swagger/OpenAPI, logging con Winston, manejo centralizado de errores y módulo de mocking.",
+  "name": "coderhouse-backend3-preentrega8",
+  "version": "0.8.0",
+  "description": "ShipNow API (Backend III, pre-entrega 8): API de logística con Express y MongoDB en capas, lista para producción: listados paginados, configuración por entorno, health check, cierre ordenado, Dockerfile y .dockerignore, además de carga de archivos, tests funcionales, documentación Swagger/OpenAPI, logging y manejo centralizado de errores.",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
@@ -43,6 +43,12 @@
     "supertest",
     "multer",
     "carga-de-archivos",
+    "paginacion",
+    "health-check",
+    "helmet",
+    "cors",
+    "docker",
+    "dockerfile",
     "backend"
   ],
   "author": "mcornejov",
