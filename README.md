@@ -26,6 +26,7 @@ Se construye sobre la [pre-entrega 7](https://github.com/mcornejov/coderhouse-ba
 - [Docker](#docker)
   - [Construir la imagen](#construir-la-imagen)
   - [Ejecutar el contenedor](#ejecutar-el-contenedor)
+  - [Variables y puerto del contenedor](#variables-y-puerto-del-contenedor)
   - [Probar el contenedor](#probar-el-contenedor)
   - [Qué hace el Dockerfile](#qué-hace-el-dockerfile)
   - [Logs y archivos subidos en el contenedor](#logs-y-archivos-subidos-en-el-contenedor)
@@ -61,8 +62,7 @@ pnpm start            # o: npm start
 ```
 
 El servidor queda en `http://localhost:8080` (o el puerto definido en `PORT`) y `pnpm dev` lo
-reinicia al guardar cambios. Para ejecutarlo en un contenedor, ver [Docker](#docker); para los
-tests basta con `pnpm install` y `pnpm test` (ver [Testing](#testing)).
+reinicia al guardar cambios. Para ejecutarlo en un contenedor, ver [Docker](#docker).
 
 ### Variables de entorno
 
@@ -100,19 +100,20 @@ arreglo de resultados; `total` y `totalPages` cuentan los que cumplen el filtro.
 (`page=0`, `limit=500`, `limit=abc`) responde `400 INVALID_PAGINATION`: se rechaza en vez de
 corregirlo en silencio, para que quien llama sepa que no recibió lo que pidió.
 
-La lectura de `page` y `limit` está en [`src/utils/pagination.js`](src/utils/pagination.js) y la
+`page` y `limit` se leen en [`src/utils/pagination.js`](src/utils/pagination.js), que
 usan los cuatro services; cada repository pide a MongoDB solo la página (`skip` + `limit`) y
-cuenta el total en paralelo.
+cuenta el total en paralelo (sin filtro, lo toma de los datos de la colección, sin recorrerla).
 
 ### Otras medidas
 
 | Medida | Dónde |
 |---|---|
-| Índices para los filtros y el orden de los listados: `{ role, createdAt }` en usuarios, `{ status, createdAt }` en pedidos y entregas, `{ deletedAt, status, createdAt }` en productos | [`src/models/`](src/models) |
-| Proyecciones: las consultas traen solo los campos que se responden (nunca la contraseña) y de las relaciones, un resumen | [`src/repositories/`](src/repositories) |
+| Índices que entregan cada página ya ordenada, con y sin filtro: `{ createdAt, _id }` y `{ role \| status, createdAt, _id }` en usuarios, pedidos y entregas, y sus equivalentes con `deletedAt` en productos. Un test revisa el plan de cada consulta: usa un índice y no recorre ni ordena la colección | [`src/models/`](src/models) |
+| Proyecciones: las consultas excluyen lo que no se responde (la contraseña, `__v`) y de las relaciones traen solo un resumen | [`src/repositories/`](src/repositories) |
 | Lecturas con `lean()`: objetos planos, sin el costo de los documentos de Mongoose | [`src/repositories/`](src/repositories) |
-| Límites de entrada: cuerpo JSON de hasta 100 KB, archivos de hasta 5 MB y uno por petición, cargas de mocks de hasta 100 elementos, pedidos de hasta 50 items | [`src/constants/index.js`](src/constants/index.js) |
-| Sin operaciones que bloqueen: el hash de contraseñas y el manejo de archivos son asíncronos; lo único sincrónico es crear las carpetas al iniciar | [`src/utils/fileStorage.js`](src/utils/fileStorage.js) |
+| Carga de archivos acotada: un archivo por petición, de hasta 5 MB y solo PDF, JPEG, PNG o WebP; lo demás responde `413 FILE_TOO_LARGE` o `415 INVALID_FILE_TYPE`. Los archivos quedan en `uploads/`, fuera del repositorio y de la imagen. Ese disco es almacenamiento de trabajo: para conservarlos se monta un volumen ([más abajo](#logs-y-archivos-subidos-en-el-contenedor)) y en un despliegue con varias instancias irían a un almacenamiento de objetos | [`src/middlewares/upload.middleware.js`](src/middlewares/upload.middleware.js) |
+| Otros límites de entrada: cuerpo JSON de hasta 100 KB, cargas de mocks de hasta 100 elementos, pedidos de hasta 50 items | [`src/constants/index.js`](src/constants/index.js) |
+| Sin operaciones que bloqueen: el hash de contraseñas y el manejo de archivos son asíncronos; lo único sincrónico ocurre una vez, al iniciar (crear las carpetas de cargas y limpiar sus restos temporales) | [`src/utils/fileStorage.js`](src/utils/fileStorage.js) |
 | Registros acotados: en producción no se registra cada petición (nivel `http`), solo desde `info`; nunca cuerpos, contraseñas ni secretos; el archivo de errores rota por día y por tamaño | [`src/config/logger.config.js`](src/config/logger.config.js) |
 | El health check no consulta la base: lee el estado de la conexión, así que se puede llamar cada pocos segundos | [`src/services/health.service.js`](src/services/health.service.js) |
 
@@ -123,7 +124,8 @@ cuenta el total en paralelo.
 [`src/config/env.config.js`](src/config/env.config.js) es el único archivo que lee `process.env`.
 Las variables obligatorias no tienen valor por defecto: si falta una o tiene un valor inválido, la
 aplicación informa todos los problemas juntos, no abre el puerto y termina con código 1. Los
-mensajes no repiten el valor recibido.
+mensajes no repiten el valor recibido. Esta es la salida del contenedor ejecutado sin variables
+(la imagen ya define `NODE_ENV` y `PORT`; en local, sin `.env`, se listan las cuatro):
 
 ```text
 2026-12-07 10:51:11 [fatal]   Configuración de entorno inválida. La aplicación no puede iniciar:
@@ -139,10 +141,7 @@ Tampoco arranca si no logra conectarse a MongoDB o no puede preparar la carpeta 
 `GET /health` (en la raíz, como lo consultan Docker y los balanceadores):
 
 ```json
-{
-  "status": "success",
-  "payload": { "environment": "production", "uptime": 4, "timestamp": "2026-12-07T10:51:38.032Z", "database": "connected" }
-}
+{ "status": "success", "payload": { "environment": "production", "uptime": 4, "timestamp": "2026-12-07T10:51:38.032Z", "database": "connected" } }
 ```
 
 `uptime` va en segundos. Sin conexión con MongoDB responde `503 SERVICE_UNAVAILABLE`, con el
@@ -166,12 +165,14 @@ en producción basta con el arranque (`info`) y una ruta inexistente (`warning`)
 
 - **Cabeceras y CORS.** `helmet` agrega las cabeceras de seguridad y `cors` solo acepta los
   orígenes de `CLIENT_URL`. CORS aplica a páginas web: curl, Postman y Swagger UI (que se sirve
-  desde la misma API) no dependen de esa variable.
+  desde la misma API) no dependen de esa variable. La API se publica por HTTP, así que no envía
+  HSTS: forzar HTTPS le corresponde al proxy que termine TLS.
 - **Cierre ordenado.** Con `SIGTERM` (`docker stop`) o `SIGINT` (Ctrl+C) el servidor deja de
-  aceptar conexiones, termina las peticiones en curso, cierra MongoDB y sale con código 0. Si las
-  peticiones no terminan en 8 segundos corta sus conexiones, antes de los 10 que espera
-  `docker stop`. Un error que nadie capturó se registra como `fatal`, con su traza, y el proceso
-  termina con código 1 ([`src/utils/shutdown.js`](src/utils/shutdown.js)).
+  aceptar conexiones, termina las peticiones en curso, cierra las conexiones que quedan sin
+  peticiones, cierra MongoDB y sale con código 0. Si una petición no termina en 8 segundos corta
+  su conexión y sale con código 1, antes de los 10 que espera `docker stop`. Un error que nadie
+  capturó se registra como `fatal`, con su traza, y el proceso termina con código 1
+  ([`src/utils/shutdown.js`](src/utils/shutdown.js)).
 
 ## Docker
 
@@ -203,6 +204,10 @@ docker run --rm --name shipnow-api --network shipnow-net -p 8080:8080 --env-file
   -e MONGODB_URI=mongodb://shipnow-db:27017/shipnow shipnow-api
 ```
 
+Al terminar, `docker rm -f shipnow-db` y `docker network rm shipnow-net` eliminan la base y la red.
+
+### Variables y puerto del contenedor
+
 - **Variables.** `--env-file` entrega al contenedor las variables de un archivo externo y `-e`
   define o reemplaza una. El archivo no admite comillas ni comentarios al final de una línea
   (`.env.example` ya cumple). Las cuatro obligatorias deben llegar por alguna de las dos vías;
@@ -215,6 +220,8 @@ docker run --rm --name shipnow-api --network shipnow-net -p 8080:8080 --env-file
 
 ### Probar el contenedor
 
+Con el contenedor en marcha, desde otra terminal:
+
 ```bash
 curl http://localhost:8080/health                    # estado, entorno, uptime y timestamp
 curl "http://localhost:8080/api/users?limit=5"       # un endpoint principal, paginado
@@ -222,7 +229,8 @@ docker inspect --format '{{.State.Health.Status}}' shipnow-api   # healthy (star
 docker stop shipnow-api                              # cierre ordenado: termina en menos de un segundo
 ```
 
-Swagger UI queda en <http://localhost:8080/api/docs>. Si el contenedor no logra conectarse a
+Swagger UI queda en <http://localhost:8080/api/docs>, y *Try it out* llama a la misma dirección
+con que se abrió la página, cualquiera sea el puerto publicado. Si el contenedor no logra conectarse a
 MongoDB, lo dice en un registro `fatal` y termina con código 1 a los pocos segundos.
 
 ### Qué hace el Dockerfile
@@ -239,13 +247,12 @@ MongoDB, lo dice en un registro `fatal` y termina con código 1 a los pocos segu
 | Estado | `HEALTHCHECK` con `wget` a `/health` | Docker marca el contenedor como `healthy` o `unhealthy` |
 | Arranque | `CMD ["node", "src/server.js"]` | Lo mismo que `npm start`, sin npm de por medio: `docker stop` entrega la señal directamente a la aplicación |
 
-La imagen pesa unos 220 MB, de los cuales 170 son la imagen base. Con Podman,
-`podman build --format docker` conserva el `HEALTHCHECK`.
+La imagen pesa unos 220 MB (170 son la base). Con Podman, `podman build --format docker` conserva el `HEALTHCHECK`.
 
 ### Logs y archivos subidos en el contenedor
 
 - **Logs.** La aplicación escribe sus registros en la salida del contenedor: se leen con
-  `docker logs shipnow-api`, con las horas en UTC. Los niveles `error` y `fatal` quedan además en
+  `docker logs shipnow-api`, con las horas en UTC (`-e TZ=America/Santiago` las cambia). Los niveles `error` y `fatal` quedan además en
   `/app/logs`.
 - **Archivos subidos.** Se guardan en `/app/uploads`, dentro del contenedor, y **se pierden al
   eliminarlo**. Para conservarlos (y los archivos de errores), monta volúmenes:
@@ -263,7 +270,7 @@ La imagen pesa unos 220 MB, de los cuales 170 son la imagen base. Con Podman,
 | Archivo o carpeta | A GitHub | A la imagen | Por qué |
 |---|---|---|---|
 | `node_modules/` | No | No se copia: se instala dentro | Se regenera con el lockfile, para el sistema donde corre |
-| `.env`, `.env.test` | No | No | Credenciales y configuración de cada equipo |
+| `.env` y sus variantes (`.env.test`, `.env.production`...), `*.pem`, `*.key` | No | No | Credenciales y configuración de cada equipo |
 | `.env.example`, `.env.test.example` | Sí | No | Plantillas sin valores reales; el contenedor recibe sus variables desde fuera |
 | `.git/` | — | No | El historial no se necesita para ejecutar |
 | `logs/` y `*.log` | Solo `logs/.gitkeep` | No | Registros que genera cada ejecución |
@@ -276,8 +283,9 @@ La imagen pesa unos 220 MB, de los cuales 170 son la imagen base. Con Podman,
 ### Qué excluye .dockerignore
 
 [`.dockerignore`](.dockerignore) agrupa sus entradas con un comentario por grupo. Importa porque
-el `Dockerfile` usa `COPY . .`: lo que no esté excluido termina en la imagen. Para comprobar qué
-quedó dentro:
+el `Dockerfile` usa `COPY . .`: lo que no esté excluido termina en la imagen. Los patrones de
+archivos sensibles o generados (`.env*`, llaves, `logs`, `uploads`, `coverage`, temporales) valen
+en cualquier carpeta, no solo en la raíz. Para comprobar qué quedó dentro:
 
 ```bash
 docker run --rm shipnow-api ls -A /app
@@ -291,21 +299,23 @@ copia un `.env` o declara un secreto.
 
 ### Qué excluye .gitignore
 
-[`.gitignore`](.gitignore) deja fuera del repositorio `node_modules/`, `.env`, `.env.test`, el
-contenido de `logs/` y de `uploads/`, `coverage/` y los archivos del editor y del sistema. Las
-carpetas `logs/` y `uploads/{documents,licenses,proofs}` se conservan con un `.gitkeep`.
+[`.gitignore`](.gitignore) deja fuera del repositorio lo que la tabla marca con "No": de los
+archivos de entorno solo se versionan las plantillas `.env.example` y `.env.test.example`, y las
+carpetas `logs/` y `uploads/{documents,licenses,proofs,tmp}` se conservan vacías con un `.gitkeep`.
+El mismo test vigila estas entradas.
 
 ## Testing
 
 La suite usa **Mocha**, **Chai** y **Supertest** y corre sin configuración: no necesita MongoDB
-instalado, archivo `.env`, Docker ni el servidor levantado.
+instalado, archivo `.env`, Docker ni el servidor levantado (la primera instalación descarga el
+MongoDB en memoria que usan los tests).
 
 ```bash
 pnpm install   # o: npm install
 pnpm test      # o: npm test
 ```
 
-Termina con `451 passing` y recorre el 99 % de las líneas de `src/` (`pnpm coverage`).
+Termina con `458 passing` y recorre el 99 % de las líneas de `src/` (`pnpm coverage`).
 [`tests/setup.js`](tests/setup.js) fija el entorno (`NODE_ENV=test`, `PORT`, `MONGODB_URI`,
 `JWT_SECRET`, `LOG_LEVEL`, `CLIENT_URL` y `UPLOADS_DIR`) antes de que se cargue la configuración,
 así que el `.env` de desarrollo no influye. La base es un MongoDB en memoria
@@ -315,10 +325,10 @@ Lo nuevo de esta entrega:
 
 | Archivo | Qué prueba |
 |---|---|
-| [`tests/pagination.test.js`](tests/pagination.test.js) | Los cuatro listados: página por defecto, `page` y `limit`, recorrido completo sin repetidos, página fuera de rango, valores inválidos y paginación con filtros |
+| [`tests/pagination.test.js`](tests/pagination.test.js) | Los cuatro listados: página por defecto, `page` y `limit`, recorrido completo sin repetidos, página fuera de rango, valores inválidos, paginación con filtros y uso de los índices |
 | [`tests/health.test.js`](tests/health.test.js) | Estructura del health check, que no exponga datos sensibles y el `503` sin base de datos |
-| [`tests/shutdown.test.js`](tests/shutdown.test.js) | Con el servidor real: `SIGTERM` y `SIGINT`, una petición en curso durante el cierre y un error no controlado |
-| [`tests/logger.test.js`](tests/logger.test.js), [`tests/mocks.test.js`](tests/mocks.test.js), [`tests/docs.test.js`](tests/docs.test.js) | Con el servidor real en producción: `/loggerTest` y los mocks responden 404 y la documentación no los muestra |
+| [`tests/shutdown.test.js`](tests/shutdown.test.js) | Con el servidor real: `SIGTERM` y `SIGINT`, una petición en curso y una conexión ociosa durante el cierre, una señal durante el arranque y un error no controlado |
+| [`tests/logger.test.js`](tests/logger.test.js), [`tests/mocks.test.js`](tests/mocks.test.js), [`tests/docs.test.js`](tests/docs.test.js) | Con el servidor real en producción: `/loggerTest` y los mocks responden 404, la documentación no los muestra y los errores no llevan `details` |
 | [`tests/app.test.js`](tests/app.test.js) | Cabeceras de seguridad y CORS |
 | [`tests/unit/`](tests/unit) | Configuración (`config`), paginación, cierre ordenado y archivos de Docker (`docker`) |
 
@@ -339,13 +349,9 @@ rutas reales y provoca cada error documentado. El detalle está en el
 
 - **Carga de archivos** (Multer, `POST /api/users/:uid/documents` y `POST /api/orders/:oid/proof`):
   [README de la pre-entrega 7](https://github.com/mcornejov/coderhouse-backend3-preentrega7#carga-de-archivos).
-- **Logging** (Winston, niveles `debug`, `http`, `info`, `warning`, `error` y `fatal`; `error` y
-  `fatal` también en `logs/error-AAAA-MM-DD.log`, con el enlace `logs/error.log`):
+- **Logging** (Winston; `error` y `fatal` también en `logs/error-AAAA-MM-DD.log`):
   [README de la pre-entrega 4](https://github.com/mcornejov/coderhouse-backend3-preentrega4#logging).
-- **Manejo de errores:** toda falla responde `{ "status": "error", "error": "CODIGO", "message": "..." }`;
-  los services lanzan un `AppError` del diccionario de [`src/errors/dictionary.js`](src/errors/dictionary.js)
-  y el middleware global es el único que arma la respuesta.
-- **Arquitectura por capas:** `Router → Controller → Service → Repository → Model`.
-  [`tests/unit/architecture.test.js`](tests/unit/architecture.test.js) lee el código fuente y falla
-  si una capa se salta a otra, si algo fuera de `server.js` abre un puerto, si `process.env` se lee
-  fuera de la configuración o si aparece una llamada a `console`.
+- **Manejo de errores:** toda falla responde `{ "status": "error", "error": "CODIGO", "message": "..." }`,
+  con los códigos de [`src/errors/dictionary.js`](src/errors/dictionary.js); solo el middleware global arma la respuesta.
+- **Arquitectura por capas:** `Router → Controller → Service → Repository → Model`, vigilada por
+  [`tests/unit/architecture.test.js`](tests/unit/architecture.test.js), que lee el código fuente.
