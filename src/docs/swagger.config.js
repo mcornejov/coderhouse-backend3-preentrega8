@@ -28,9 +28,11 @@ function yamlFilesPattern() {
   return `${directorio.replace(/[\\?*()[\]{}]/g, '\\$&')}/*.yaml`;
 }
 
-// Convención de nombres: todo lo que es propio de los datos de prueba lleva "Mock" en su nombre
-const MOCKS_TAG = 'Mocks';
-const MOCKS_PATH_PREFIX = '/api/mocks';
+// Herramientas internas: los datos de prueba y la prueba del logger. Convención de nombres: todo
+// componente propio de los datos de prueba lleva "Mock" en su nombre
+const DEV_TOOLS_TAGS = Object.freeze(['Mocks', 'Logger']);
+const DEV_TOOLS_PATHS = Object.freeze(['/api/mocks', '/loggerTest']);
+const isDevToolsPath = (ruta) => DEV_TOOLS_PATHS.some((base) => ruta === base || ruta.startsWith(`${base}/`));
 const isMockComponent = (nombre) => /mock/i.test(nombre);
 
 const DESCRIPTION = `
@@ -39,9 +41,13 @@ entregas y productos. Su propósito es gestionar el ciclo de un pedido, desde qu
 hasta que un repartidor lo entrega.
 
 **Respuestas.** Las respuestas exitosas tienen la forma \`{ "status": "success", "payload": ... }\`
-(la bienvenida y \`/loggerTest\` llevan \`message\` en lugar de \`payload\`) y toda respuesta de
+(las que solo confirman algo llevan \`message\` en lugar de \`payload\`) y toda respuesta de
 error, \`{ "status": "error", "error": "CODIGO", "message": "..." }\`, con el status HTTP que
 corresponde. Cada endpoint documenta sus errores con el código real que devuelve.
+
+**Listados.** Ningún listado devuelve la colección completa: van paginados con \`page\` (desde 1)
+y \`limit\` (10 por defecto, 100 como máximo), y la respuesta agrega \`page\`, \`limit\`,
+\`total\` y \`totalPages\` junto a \`payload\`.
 
 **Errores comunes a todos los endpoints.** Además de los propios de cada uno:
 
@@ -74,25 +80,27 @@ const TAGS = [
   { name: 'Deliveries', description: 'Entregas: asignación de un repartidor a un pedido' },
   { name: 'Products', description: 'Catálogo de productos' },
   {
-    name: MOCKS_TAG,
+    name: 'Mocks',
     description:
       'Datos de prueba: vistas previas que no se guardan y cargas en MongoDB. Herramienta de desarrollo: no existe con NODE_ENV=production',
   },
-  { name: 'Logger', description: 'Herramienta para validar la configuración del registro (logs)' },
+  {
+    name: 'Logger',
+    description:
+      'Herramienta para validar la configuración del registro (logs). Herramienta de desarrollo: no existe con NODE_ENV=production',
+  },
   { name: 'General', description: 'Bienvenida y health check' },
 ];
 
-/** Quita de la especificación todo lo que pertenece a los datos de prueba. */
-function withoutMocks(spec) {
+/** Quita de la especificación las herramientas internas: sus grupos, sus rutas y sus componentes. */
+function withoutDevTools(spec) {
   const keep = (grupo = {}) =>
     Object.fromEntries(Object.entries(grupo).filter(([nombre]) => !isMockComponent(nombre)));
 
   return {
     ...spec,
-    tags: spec.tags.filter((tag) => tag.name !== MOCKS_TAG),
-    paths: Object.fromEntries(
-      Object.entries(spec.paths).filter(([ruta]) => !ruta.startsWith(MOCKS_PATH_PREFIX)),
-    ),
+    tags: spec.tags.filter((tag) => !DEV_TOOLS_TAGS.includes(tag.name)),
+    paths: Object.fromEntries(Object.entries(spec.paths).filter(([ruta]) => !isDevToolsPath(ruta))),
     components: Object.fromEntries(
       Object.entries(spec.components).map(([tipo, grupo]) => [tipo, keep(grupo)]),
     ),
@@ -101,20 +109,21 @@ function withoutMocks(spec) {
 
 /**
  * Arma la especificación OpenAPI a partir de la información general y de los archivos YAML.
- * La documentación debe mostrar la API que existe: donde el router de datos de prueba no se
- * monta (producción), sus rutas, sus schemas y la sugerencia de usarlo tampoco aparecen.
+ * La documentación debe mostrar la API que existe: donde las herramientas internas (datos de
+ * prueba y prueba del logger) no se montan, es decir, en producción, tampoco aparecen sus rutas,
+ * sus schemas ni la sugerencia de usarlas.
  *
- * @param {{ includeMocks?: boolean }} [options]
+ * @param {{ includeDevTools?: boolean }} [options]
  * @returns {object} especificación OpenAPI 3
  * @throws {Error} si un YAML tiene un error de sintaxis o no se encuentra ningún endpoint
  */
-export function buildSwaggerSpec({ includeMocks = true } = {}) {
+export function buildSwaggerSpec({ includeDevTools = true } = {}) {
   const definition = {
     openapi: '3.0.3',
     info: {
       title: 'ShipNow API',
       version,
-      description: includeMocks ? `${DESCRIPTION}\n\n${HOW_TO_TRY_WITH_MOCKS}` : DESCRIPTION,
+      description: includeDevTools ? `${DESCRIPTION}\n\n${HOW_TO_TRY_WITH_MOCKS}` : DESCRIPTION,
     },
     servers: [
       // La URL relativa hace que "Try it out" funcione desde cualquier dirección o puerto con
@@ -132,7 +141,7 @@ export function buildSwaggerSpec({ includeMocks = true } = {}) {
   if (Object.keys(spec.paths ?? {}).length === 0) {
     throw new Error(`La documentación no encontró ningún endpoint en ${DOCS_DIRECTORY}`);
   }
-  return includeMocks ? spec : withoutMocks(spec);
+  return includeDevTools ? spec : withoutDevTools(spec);
 }
 
 /** Opciones de presentación de Swagger UI. */

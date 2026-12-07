@@ -262,16 +262,36 @@ describe('Logger: registro con el servidor real', () => {
       expect(servidor.stdout()).to.not.include('\u001b[');
     });
 
-    it('/loggerTest deja pasar solo info, warning, error y fatal, y al archivo solo los dos últimos', async () => {
+    it('/loggerTest no existe: responde el 404 común y no escribe mensajes de prueba', async () => {
       const response = await fetch(`${servidor.base}/loggerTest`);
-      expect(await waitFor(() => archivoDeErrores(servidor).includes('nivel fatal'))).to.equal(true);
+      const body = await response.json();
+      expect(await waitFor(() => servidor.stdout().includes('GET /loggerTest'))).to.equal(true);
 
-      const consola = lineasDe(servidor.stdout() + servidor.stderr()).filter((linea) => linea.includes('Prueba del logger'));
-      const archivo = archivoDeErrores(servidor).trimEnd().split('\n').filter((linea) => linea.includes('Prueba del logger'));
+      expect(response.status).to.equal(404);
+      expect(body).to.have.all.keys('status', 'error', 'message');
+      expect(body).to.include({ status: 'error', error: 'ROUTE_NOT_FOUND' });
+      expect(servidor.stdout()).to.match(/ \[warning\] 404 ROUTE_NOT_FOUND en GET \/loggerTest/);
+      expect(servidor.stdout() + servidor.stderr()).to.not.include('Prueba del logger');
+      // Una ruta inexistente es un warning: al archivo de errores no llega nada
+      expect(archivoDeErrores(servidor)).to.equal('');
+    });
+  });
+
+  describe('en producción con LOG_LEVEL=debug', () => {
+    let servidor;
+
+    before(async function () {
+      this.timeout(20000);
+      servidor = await startServer({ NODE_ENV: 'production', LOG_LEVEL: 'debug' });
+    });
+    after(() => servidor?.stop());
+
+    it('la variable reemplaza el nivel del entorno: aparecen también las líneas http', async () => {
+      const response = await fetch(`${servidor.base}/health`);
+      expect(await waitFor(() => servidor.stdout().includes('GET /health 200'))).to.equal(true);
 
       expect(response.status).to.equal(200);
-      expect(consola.map(nivelDe)).to.have.members(['info', 'warning', 'error', 'fatal']);
-      expect(archivo.map(nivelDe)).to.deep.equal(['error', 'fatal']);
+      expect(servidor.stdout()).to.match(/ \[http\] {4}GET \/health 200 \d+ ms/);
     });
   });
 

@@ -40,16 +40,17 @@ app.get('/', (req, res) => {
 // Estado de la API, en la raíz: es lo que consultan Docker y los balanceadores
 app.use('/health', healthRouter);
 
-// Los datos de prueba son una herramienta de desarrollo: en producción sus rutas no se montan
-// y la documentación tampoco las muestra
-const mocksEnabled = config.nodeEnv !== ENVIRONMENTS.PRODUCTION;
+// Herramientas internas: los datos de prueba (crean documentos a pedido) y la prueba del logger
+// (escribe errores ficticios en el archivo de errores). En producción no se montan, de modo que
+// responden el 404 común, y la documentación tampoco las muestra
+const devToolsEnabled = config.nodeEnv !== ENVIRONMENTS.PRODUCTION;
 
-app.use('/api', buildApiRouter({ mocksEnabled }));
-// La prueba del logger está en todos los entornos: permite comprobar qué niveles deja pasar cada uno
-app.use('/loggerTest', loggerRouter);
+app.use('/api', buildApiRouter({ mocksEnabled: devToolsEnabled }));
+if (devToolsEnabled) app.use('/loggerTest', loggerRouter);
 
-// Documentación: la especificación en JSON y la página interactiva (Swagger UI)
-const swaggerSpec = buildSwaggerSpec({ includeMocks: mocksEnabled });
+// Documentación: la especificación en JSON y la página interactiva (Swagger UI). Se publica en
+// todos los entornos: describe solo la API pública y no entrega datos
+const swaggerSpec = buildSwaggerSpec({ includeDevTools: devToolsEnabled });
 
 app.get(DOCS_JSON_PATH, (req, res) => {
   res.json(swaggerSpec);

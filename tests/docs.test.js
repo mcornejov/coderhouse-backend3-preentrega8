@@ -775,22 +775,29 @@ describe('Documentación Swagger (/api/docs)', () => {
   });
 
   describe('en producción', () => {
-    it('la especificación no incluye nada de los datos de prueba, que en ese entorno no existen', () => {
-      const produccion = buildSwaggerSpec({ includeMocks: false });
+    it('la especificación no incluye las herramientas internas, que en ese entorno no existen', () => {
+      const produccion = buildSwaggerSpec({ includeDevTools: false });
       const rutas = Object.keys(produccion.paths);
 
-      expect(rutas.filter((ruta) => ruta.startsWith('/api/mocks'))).to.be.empty;
-      expect(produccion.tags.map((tag) => tag.name)).to.not.include('Mocks');
-      expect(rutas).to.include.members(['/api/users', '/api/orders', '/api/deliveries', '/loggerTest']);
-      // Ni schemas, ni ejemplos, ni la sugerencia de cargar datos con un endpoint que responde 404
-      expect(JSON.stringify(produccion)).to.not.match(/mock/i);
+      expect(rutas.filter((ruta) => ruta.startsWith('/api/mocks') || ruta.startsWith('/loggerTest'))).to.be.empty;
+      expect(produccion.tags.map((tag) => tag.name)).to.deep.equal(['Users', 'Orders', 'Deliveries', 'Products', 'General']);
+      expect(rutas).to.include.members(['/api/users', '/api/orders', '/api/deliveries', '/health', '/']);
+      // Ni schemas, ni ejemplos, ni la sugerencia de usar un endpoint que responde 404
+      expect(JSON.stringify(produccion)).to.not.match(/mock|loggerTest/i);
+    });
+
+    it('fuera de producción la especificación sí las incluye', () => {
+      const rutas = Object.keys(buildSwaggerSpec().paths);
+
+      expect(rutas).to.include.members(['/loggerTest', '/api/mocks/generateData']);
+      expect(buildSwaggerSpec().tags.map((tag) => tag.name)).to.include.members(['Mocks', 'Logger']);
     });
 
     it('sigue siendo un documento OpenAPI válido', async () => {
-      await SwaggerParser.validate(buildSwaggerSpec({ includeMocks: false }));
+      await SwaggerParser.validate(buildSwaggerSpec({ includeDevTools: false }));
     });
 
-    it('el servidor real sirve la documentación sin las rutas de mocks', async function () {
+    it('el servidor real sirve la documentación sin las herramientas internas', async function () {
       this.timeout(20000);
       const servidor = await startServer({ NODE_ENV: 'production' });
 
@@ -800,7 +807,8 @@ describe('Documentación Swagger (/api/docs)', () => {
 
         expect(pagina.status).to.equal(200);
         expect(Object.keys(produccion.paths).some((ruta) => ruta.startsWith('/api/mocks'))).to.equal(false);
-        expect(Object.keys(produccion.paths)).to.include('/api/orders');
+        expect(Object.keys(produccion.paths)).to.not.include('/loggerTest');
+        expect(Object.keys(produccion.paths)).to.include.members(['/api/orders', '/health']);
       } finally {
         await servidor.stop();
       }
