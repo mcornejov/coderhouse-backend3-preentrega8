@@ -1,4 +1,6 @@
+import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config/index.js';
 import { buildApiRouter } from './routes/index.js';
@@ -22,6 +24,12 @@ const app = express();
 app.disable('x-powered-by');
 // Va primero para registrar también las peticiones que fallan antes de llegar a una ruta
 app.use(createHttpLogger());
+// Cabeceras de seguridad. Se quita `upgrade-insecure-requests`: con ella un navegador pediría por
+// HTTPS los recursos de la documentación, y la API se publica por HTTP detrás de un proxy o en un
+// contenedor
+app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
+// Solo los orígenes de CLIENT_URL pueden llamar a la API desde el código de una página web
+app.use(cors({ origin: [...config.corsOrigins] }));
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 app.get('/', (req, res) => {

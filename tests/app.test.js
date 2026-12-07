@@ -57,6 +57,46 @@ describe('Aplicación: bienvenida, rutas inexistentes y peticiones mal formadas'
     expectError(response, 400, 'BAD_REQUEST');
   });
 
+  it('agrega las cabeceras de seguridad a toda respuesta', async () => {
+    for (const ruta of ['/', '/api/users', '/api/ruta-que-no-existe']) {
+      const { headers } = await request(app).get(ruta);
+
+      expect(headers['x-content-type-options'], ruta).to.equal('nosniff');
+      expect(headers['x-frame-options'], ruta).to.equal('SAMEORIGIN');
+      expect(headers['content-security-policy'], ruta)
+        .to.include("default-src 'self'")
+        .and.not.include('upgrade-insecure-requests');
+    }
+  });
+
+  describe('CORS', () => {
+    const PERMITIDO = 'http://localhost:5173';
+
+    it('autoriza al origen configurado en CLIENT_URL', async () => {
+      const response = await request(app).get('/api/users').set('Origin', PERMITIDO);
+
+      expect(response.status).to.equal(200);
+      expect(response.headers['access-control-allow-origin']).to.equal(PERMITIDO);
+    });
+
+    it('no autoriza a otro origen: el navegador no entrega la respuesta a esa página', async () => {
+      const response = await request(app).get('/api/users').set('Origin', 'https://otro-sitio.example');
+
+      expect(response.headers).to.not.have.property('access-control-allow-origin');
+    });
+
+    it('responde la consulta previa (OPTIONS) del navegador con los métodos permitidos', async () => {
+      const response = await request(app)
+        .options('/api/orders')
+        .set('Origin', PERMITIDO)
+        .set('Access-Control-Request-Method', 'POST');
+
+      expect(response.status).to.equal(204);
+      expect(response.headers['access-control-allow-origin']).to.equal(PERMITIDO);
+      expect(response.headers['access-control-allow-methods']).to.include('POST').and.include('PATCH');
+    });
+  });
+
   it('no anuncia la tecnología del servidor en las cabeceras', async () => {
     const response = await request(app).get('/');
     expect(response.headers).to.not.have.property('x-powered-by');
