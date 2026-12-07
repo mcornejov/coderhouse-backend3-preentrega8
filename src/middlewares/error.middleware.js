@@ -58,7 +58,8 @@ function traceOf(error) {
  * - Cualquier otra falla responde un 500 con mensaje genérico, sin detalles internos.
  *
  * Cada error queda además en el registro, con un nivel acorde a su gravedad: los errores
- * esperados (4xx) como `warning` y las fallas del servidor (5xx) como `error`, con su traza.
+ * esperados (4xx) como `warning` y las fallas del servidor (5xx) como `error`, con la traza de
+ * la falla que las provocó.
  *
  * @param {{ exposeDetails?: boolean,
  *   logger?: { warning: Function, error: Function } }} [options]
@@ -86,8 +87,11 @@ export function createErrorHandler({ exposeDetails = false, logger = appLogger }
       // El registro sí conserva el mensaje original y la traza: es lo que permite investigar.
       // `inspect` describe cualquier valor lanzado, incluso los que no se pueden convertir a texto.
       const original = error instanceof Error ? error.message : inspect(error);
+      // Un AppError sin causa lo lanzó la aplicación a propósito (por ejemplo, el health check
+      // sin base de datos): su traza no aporta y se repetiría en cada consulta
+      const deliberado = esAppError && error.cause === undefined;
       // Se registra como objeto: así la traza no se pierde aunque la URL traiga un "%"
-      logger.error({ message: `${origen}: ${original}`, stack: traceOf(error) });
+      logger.error({ message: `${origen}: ${original}`, stack: deliberado ? undefined : traceOf(error) });
     } else {
       logger.warning(`${origen}: ${message}`);
     }

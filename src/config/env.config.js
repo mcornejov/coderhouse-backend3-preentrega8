@@ -109,7 +109,7 @@ export function loadConfig(env) {
       [
         'Configuración de entorno inválida. La aplicación no puede iniciar:',
         ...problemas.map((problema) => `  - ${problema}`),
-        'Revisa el archivo .env (puedes partir de .env.example).',
+        'Revisa el archivo .env (puedes partir de .env.example) o las variables que recibe el contenedor.',
       ].join('\n'),
     );
   }
