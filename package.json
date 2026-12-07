@@ -1,0 +1,78 @@
+{
+  "name": "coderhouse-backend3-preentrega7",
+  "version": "0.7.0",
+  "description": "ShipNow API (Backend III, pre-entrega 7): API de logística con Express y MongoDB en capas, con carga de archivos con Multer (documentos de usuario y comprobantes de entrega), tests funcionales con Mocha, Chai y Supertest, documentación Swagger/OpenAPI, logging con Winston, manejo centralizado de errores y módulo de mocking.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "mocha \"tests/**/*.test.js\"",
+    "test:api": "mocha \"tests/*.test.js\"",
+    "test:unit": "mocha \"tests/unit/*.test.js\"",
+    "coverage": "c8 mocha \"tests/**/*.test.js\""
+  },
+  "c8": {
+    "include": [
+      "src/**"
+    ],
+    "reporter": [
+      "text"
+    ]
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "mongodb",
+    "mongoose",
+    "esm",
+    "arquitectura-en-capas",
+    "repository",
+    "dotenv",
+    "logistica",
+    "mocking",
+    "faker",
+    "manejo-de-errores",
+    "logging",
+    "winston",
+    "swagger",
+    "openapi",
+    "testing",
+    "mocha",
+    "chai",
+    "supertest",
+    "multer",
+    "carga-de-archivos",
+    "backend"
+  ],
+  "author": "mcornejov",
+  "license": "ISC",
+  "packageManager": "pnpm@11.0.9",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scarfSettings": {
+    "enabled": false
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.1",
+    "multer": "^2.5.0",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "ajv": "^8.20.0",
+    "c8": "^12.0.0",
+    "chai": "^6.3.0",
+    "mocha": "^12.0.3",
+    "mongodb-memory-server": "^11.4.0",
+    "supertest": "^7.3.2"
+  }
+}
