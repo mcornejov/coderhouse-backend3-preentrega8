@@ -163,10 +163,8 @@ describe('Documentación Swagger (/api/docs)', () => {
       expect(spec.info.title).to.equal('ShipNow API');
       expect(spec.info.version).to.equal(version);
       expect(spec.info.description).to.include('plataforma de logística').and.include('Su propósito es');
-      expect(spec.servers.map((servidor) => servidor.url)).to.deep.equal([
-        '/',
-        `http://localhost:${process.env.PORT}`,
-      ]);
+      // Un solo servidor, relativo: vale para cualquier dirección o puerto con que se abra la página
+      expect(spec.servers.map((servidor) => servidor.url)).to.deep.equal(['/']);
       for (const servidor of spec.servers) expect(servidor.description).to.be.a('string').that.is.not.empty;
     });
 

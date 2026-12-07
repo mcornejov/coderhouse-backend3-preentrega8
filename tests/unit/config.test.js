@@ -55,11 +55,24 @@ describe('Configuración de entorno', () => {
       'https://app.shipnow.cl',
       'http://localhost:3000',
     ]);
+    expect(origenes('http://127.0.0.1:5173,http://[::1]:5173')).to.deep.equal(['http://127.0.0.1:5173', 'http://[::1]:5173']);
     expect(Object.isFrozen(origenes('https://app.shipnow.cl'))).to.equal(true);
   });
 
   it('rechaza un CLIENT_URL que no es una dirección web', () => {
-    for (const valor of ['app.shipnow.cl', 'ftp://shipnow.cl', '*', 'https://app.shipnow.cl, panel']) {
+    const invalidos = [
+      'app.shipnow.cl',
+      'ftp://shipnow.cl',
+      '*',
+      'https://app.shipnow.cl, panel',
+      // Valores que dejarían CORS cerrado o con un origen que nunca coincide, sin avisar
+      ',',
+      'https://app.shipnow.cl,',
+      'https://a.cl;https://b.cl',
+      'https://*.shipnow.cl',
+      'http:a.cl',
+    ];
+    for (const valor of invalidos) {
       expect(() => loadConfig({ ...VALID_ENV, CLIENT_URL: valor }), valor).to.throw('CLIENT_URL debe ser');
     }
   });

@@ -262,6 +262,19 @@ describe('Logger: registro con el servidor real', () => {
       expect(servidor.stdout()).to.not.include('\u001b[');
     });
 
+    it('los errores no llevan details: el detalle técnico solo se responde en desarrollo', async () => {
+      const response = await fetch(`${servidor.base}/api/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"firstName": ',
+      });
+      const body = await response.json();
+
+      expect(response.status).to.equal(400);
+      expect(body).to.have.all.keys('status', 'error', 'message');
+      expect(body.error).to.equal('INVALID_JSON');
+    });
+
     it('/loggerTest no existe: responde el 404 común y no escribe mensajes de prueba', async () => {
       const response = await fetch(`${servidor.base}/loggerTest`);
       const body = await response.json();

@@ -66,6 +66,8 @@ describe('Aplicación: bienvenida, rutas inexistentes y peticiones mal formadas'
       expect(headers['content-security-policy'], ruta)
         .to.include("default-src 'self'")
         .and.not.include('upgrade-insecure-requests');
+      // La API se sirve por HTTP: forzar HTTPS le corresponde al proxy que termina TLS
+      expect(headers, ruta).to.not.have.property('strict-transport-security');
     }
   });
 

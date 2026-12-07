@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import swaggerJSDoc from 'swagger-jsdoc';
-import { config } from '../config/env.config.js';
 
 // Configuración de la documentación (OpenAPI 3). Los endpoints se describen en los archivos
 // YAML de esta carpeta, uno por módulo, y `schemas.yaml` reúne las piezas reutilizables.
@@ -125,12 +124,11 @@ export function buildSwaggerSpec({ includeDevTools = true } = {}) {
       version,
       description: includeDevTools ? `${DESCRIPTION}\n\n${HOW_TO_TRY_WITH_MOCKS}` : DESCRIPTION,
     },
-    servers: [
-      // La URL relativa hace que "Try it out" funcione desde cualquier dirección o puerto con
-      // que se haya abierto la documentación (localhost, 127.0.0.1, un puerto de Docker)
-      { url: '/', description: 'Este servidor: la misma dirección de esta página' },
-      { url: `http://localhost:${config.port}`, description: 'Servidor local' },
-    ],
+    // La URL relativa hace que "Try it out" funcione desde cualquier dirección o puerto con que
+    // se haya abierto la documentación (localhost, 127.0.0.1, un puerto publicado por Docker).
+    // Una URL fija como http://localhost:8080 fallaría en esos casos: es otro origen, y la
+    // política de seguridad de la página solo permite llamar al propio
+    servers: [{ url: '/', description: 'Este servidor: la misma dirección de esta página' }],
     // El orden de esta lista es el orden en que Swagger UI muestra los grupos
     tags: TAGS,
   };

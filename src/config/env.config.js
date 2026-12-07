@@ -17,13 +17,16 @@ const PORT_MIN = 1;
 const PORT_MAX = 65535;
 const MONGODB_URI_PATTERN = /^mongodb(\+srv)?:\/\/\S+$/;
 const WEB_PROTOCOLS = Object.freeze(['http:', 'https:']);
+// Protocolo, host (nombre, IPv4 o IPv6 entre corchetes), puerto opcional y, si trae, una ruta
+const WEB_ADDRESS_PATTERN = /^https?:\/\/([a-z0-9.-]{1,253}|\[[0-9a-f:.]{2,45}\])(:\d{1,5})?(\/\S*)?$/i;
 
 /**
  * @param {string} texto una dirección como `https://app.shipnow.cl`
  * @returns {string|null} su origen (protocolo, host y puerto), o null si no es una dirección web
  */
 function toOrigin(texto) {
-  if (!URL.canParse(texto)) return null;
+  // Se exige la forma completa: `new URL` aceptaría también "http:host" o un host con ";" o "*"
+  if (!WEB_ADDRESS_PATTERN.test(texto) || !URL.canParse(texto)) return null;
   const url = new URL(texto);
   return WEB_PROTOCOLS.includes(url.protocol) ? url.origin : null;
 }
@@ -62,10 +65,7 @@ export function loadConfig(env) {
   const jwtSecret = leer('JWT_SECRET');
   const logLevel = leer('LOG_LEVEL');
   // Orígenes (separados por comas) que pueden llamar a la API desde un navegador
-  const clientUrls = (leer('CLIENT_URL') || DEFAULT_CLIENT_URL)
-    .split(',')
-    .map((url) => url.trim())
-    .filter(Boolean);
+  const clientUrls = (leer('CLIENT_URL') || DEFAULT_CLIENT_URL).split(',').map((url) => url.trim());
   // Carpeta donde se guardan los archivos subidos
   const uploadsDir = leer('UPLOADS_DIR') || DEFAULT_UPLOADS_DIR;
 
@@ -97,6 +97,7 @@ export function loadConfig(env) {
     problemas.push(`LOG_LEVEL debe ser uno de: ${niveles.join(', ')}.`);
   }
 
+  // Un elemento vacío ("a,,b" o una coma suelta) también es un error: dejaría CORS cerrado en silencio
   const corsOrigins = clientUrls.map(toOrigin);
   if (corsOrigins.includes(null)) {
     problemas.push(

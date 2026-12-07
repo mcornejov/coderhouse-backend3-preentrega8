@@ -25,10 +25,16 @@ const app = express();
 app.disable('x-powered-by');
 // Va primero para registrar también las peticiones que fallan antes de llegar a una ruta
 app.use(createHttpLogger());
-// Cabeceras de seguridad. Se quita `upgrade-insecure-requests`: con ella un navegador pediría por
-// HTTPS los recursos de la documentación, y la API se publica por HTTP detrás de un proxy o en un
-// contenedor
-app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
+// Cabeceras de seguridad. La API se publica por HTTP (detrás de un proxy o en un contenedor), así
+// que se quitan las dos que suponen HTTPS: `upgrade-insecure-requests`, con la que un navegador
+// pediría por HTTPS los recursos de la documentación, y HSTS, que le corresponde al proxy que
+// termina TLS
+app.use(
+  helmet({
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    strictTransportSecurity: false,
+  }),
+);
 // Solo los orígenes de CLIENT_URL pueden llamar a la API desde el código de una página web
 app.use(cors({ origin: [...config.corsOrigins] }));
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
