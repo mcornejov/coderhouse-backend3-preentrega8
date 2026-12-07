@@ -36,14 +36,16 @@ const STOP_TIMEOUT_MS = 3000;
  * lee el archivo .env del proyecto y sus archivos de log quedan fuera del repositorio.
  *
  * @param {Record<string, string>} env variables que se agregan o reemplazan (por ejemplo, NODE_ENV)
- * @param {{ mustListen?: boolean, nodeArgs?: string[] }} [opciones] con `mustListen: false` el
- *   test espera que el arranque falle; si no, un servidor que no llega a escuchar es un error.
- *   `nodeArgs`: opciones de Node que van antes del archivo (por ejemplo, `--import`)
+ * @param {{ mustListen?: boolean, nodeArgs?: string[], startedWhen?: string }} [opciones] con
+ *   `mustListen: false` el test espera que el arranque falle; si no, un servidor que no llega a
+ *   escuchar es un error. `nodeArgs`: opciones de Node que van antes del archivo (por ejemplo,
+ *   `--import`). `startedWhen`: texto de la salida que da por iniciado el proceso (por defecto,
+ *   el aviso de que está escuchando)
  * @returns {Promise<{ base: string, port: number, logsDir: string, stdout: () => string,
  *   stderr: () => string, exited: Promise<number|null>, signal: (nombre: string) => boolean,
  *   stop: () => Promise<void> }>} se resuelve cuando el servidor escucha o cuando el proceso termina
  */
-export async function startServer(env = {}, { mustListen = true, nodeArgs = [] } = {}) {
+export async function startServer(env = {}, { mustListen = true, nodeArgs = [], startedWhen = 'escuchando' } = {}) {
   let cwd;
   let port;
   let proceso;
@@ -69,7 +71,7 @@ export async function startServer(env = {}, { mustListen = true, nodeArgs = [] }
 
     escuchando = await Promise.race([
       exited.then(() => false),
-      waitFor(() => stdout.includes('escuchando'), 15000),
+      waitFor(() => stdout.includes(startedWhen), 15000),
     ]);
 
     // Entre pedir un puerto libre y abrirlo, otro proceso pudo tomarlo: se intenta con otro.

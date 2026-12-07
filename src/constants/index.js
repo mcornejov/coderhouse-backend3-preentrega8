@@ -203,6 +203,8 @@ export const JSON_BODY_LIMIT = '100kb';
 export const SHUTDOWN = Object.freeze({
   REQUESTS_TIMEOUT_MS: 8000,
   FORCED_EXIT_DELAY_MS: 1000,
+  // Cada cuánto se cierran, durante el cierre, las conexiones que no atienden ninguna petición
+  IDLE_SWEEP_INTERVAL_MS: 100,
 });
 
 /** Niveles de log de la aplicación, del más grave al más detallado. */

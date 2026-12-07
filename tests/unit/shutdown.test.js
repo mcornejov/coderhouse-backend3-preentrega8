@@ -1,13 +1,34 @@
 import { expect } from 'chai';
+import { EventEmitter } from 'node:events';
 import { createShutdown } from '../../src/utils/shutdown.js';
 import { SHUTDOWN } from '../../src/constants/index.js';
 
-/** Servidor simulado: `close` termina cuando el test llama a `terminarPeticiones`. */
+/**
+ * Servidor simulado: `close` termina cuando el test llama a `terminarPeticiones`. `conectar` y
+ * `pedir` emiten los eventos con que el servidor real avisa de una conexión y de una petición.
+ */
 function fakeServer({ error } = {}) {
   const llamadas = [];
+  const eventos = new EventEmitter();
   let avisar;
   return {
     llamadas,
+    on: (evento, manejador) => eventos.on(evento, manejador),
+    conectar() {
+      const socket = new EventEmitter();
+      socket.destruido = false;
+      socket.destroy = () => {
+        socket.destruido = true;
+        socket.emit('close');
+      };
+      eventos.emit('connection', socket);
+      return socket;
+    },
+    pedir(socket) {
+      const res = new EventEmitter();
+      eventos.emit('request', { socket }, res);
+      return res;
+    },
     close(callback) {
       llamadas.push('close');
       avisar = () => callback(error);
@@ -36,6 +57,7 @@ function preparar(opciones = {}) {
     disconnectDB: opciones.disconnectDB ?? (async () => { eventos.push('disconnectDB'); }),
     timeoutMs: opciones.timeoutMs ?? 5000,
     forcedExitDelayMs: opciones.forcedExitDelayMs ?? 5000,
+    sweepIntervalMs: 5,
     exit: (codigo) => eventos.push(`exit ${codigo}`),
     setExitCode: (codigo) => eventos.push(`exitCode ${codigo}`),
   });
@@ -62,6 +84,41 @@ describe('Cierre ordenado del servidor (utils/shutdown.js)', () => {
 
     expect(eventos).to.deep.equal(['disconnectDB', 'exitCode 0']);
     expect(logger.lineas).to.deep.equal(['info: Señal SIGTERM recibida: cerrando el servidor', 'info: Servidor cerrado']);
+  });
+
+  it('corta las conexiones sin peticiones y espera a las que están atendiendo una', async () => {
+    const { server, shutdown } = preparar();
+    const ociosa = server.conectar();
+    const sinPeticion = server.conectar();
+    const ocupada = server.conectar();
+    server.pedir(ociosa).emit('close');
+    const respuesta = server.pedir(ocupada);
+
+    const cierre = shutdown('Señal SIGTERM recibida');
+
+    expect(ociosa.destruido, 'keep-alive tras responder').to.equal(true);
+    expect(sinPeticion.destruido, 'nunca envió una petición').to.equal(true);
+    expect(ocupada.destruido, 'con una petición en curso').to.equal(false);
+
+    // Cuando la petición termina, su conexión se cierra en el siguiente barrido
+    respuesta.emit('close');
+    await esperar(30);
+    expect(ocupada.destruido).to.equal(true);
+
+    server.terminarPeticiones();
+    await cierre;
+  });
+
+  it('un error no controlado durante un cierre ya iniciado sube el código de salida a 1', async () => {
+    const { server, eventos, shutdown } = preparar();
+
+    const cierre = shutdown('Señal SIGTERM recibida');
+    await shutdown('Error no controlado', 1);
+    server.terminarPeticiones();
+    await cierre;
+
+    expect(server.llamadas).to.deep.equal(['close']);
+    expect(eventos).to.deep.equal(['disconnectDB', 'exitCode 1']);
   });
 
   it('una segunda llamada no repite el cierre', async () => {

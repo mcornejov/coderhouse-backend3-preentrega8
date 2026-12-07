@@ -37,7 +37,7 @@ describePosix('Cierre ordenado con el servidor real', function () {
     });
   }
 
-  it('una petición que estaba en curso al llegar SIGTERM se responde antes de cerrar', async () => {
+  it('una petición que estaba en curso al llegar SIGTERM se responde antes de cerrar, sin esperar de más', async () => {
     const servidor = await startServer({ NODE_ENV: 'development' });
     const cuerpo = JSON.stringify(validProduct({ name: 'Caja recibida durante el cierre' }));
     const mitad = Math.floor(cuerpo.length / 2);
@@ -51,20 +51,63 @@ describePosix('Cierre ordenado con el servidor real', function () {
       // La petición queda a medio enviar: el servidor ya la está atendiendo cuando llega la señal
       socket.write(
         'POST /api/products HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n' +
-          `Content-Length: ${Buffer.byteLength(cuerpo)}\r\nConnection: close\r\n\r\n${cuerpo.slice(0, mitad)}`,
+          `Content-Length: ${Buffer.byteLength(cuerpo)}\r\n\r\n${cuerpo.slice(0, mitad)}`,
       );
       await new Promise((resolve) => setTimeout(resolve, 200));
 
       servidor.signal('SIGTERM');
       expect(await waitFor(() => servidor.stdout().includes('cerrando el servidor'))).to.equal(true);
+      const completada = Date.now();
       socket.write(cuerpo.slice(mitad));
 
       expect(await servidor.exited).to.equal(0);
+      // La conexión es keep-alive (HTTP/1.1 sin "Connection: close"): tras responder queda
+      // abierta, y el servidor la cierra en vez de esperar a que venza por inactividad
+      expect(Date.now() - completada).to.be.below(3000);
       expect(respuesta).to.match(/^HTTP\/1\.1 201 Created/);
       expect(respuesta).to.include('"name":"Caja recibida durante el cierre"');
       expect(servidor.stdout().indexOf('POST /api/products 201')).to.be.below(servidor.stdout().indexOf('Servidor cerrado'));
     } finally {
       socket.destroy();
+      await servidor.stop();
+    }
+  });
+
+  it('una conexión abierta que nunca envió una petición no retrasa el cierre', async () => {
+    const servidor = await startServer({ NODE_ENV: 'production' });
+    const socket = net.connect(servidor.port, '127.0.0.1');
+    socket.on('error', () => {});
+
+    try {
+      await new Promise((resolve) => socket.once('connect', resolve));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const inicio = Date.now();
+
+      servidor.signal('SIGTERM');
+
+      expect(await servidor.exited).to.equal(0);
+      expect(Date.now() - inicio).to.be.below(3000);
+      expect(servidor.stderr()).to.equal('');
+    } finally {
+      socket.destroy();
+      await servidor.stop();
+    }
+  });
+
+  it('una señal durante el arranque, antes de abrir el puerto, detiene la aplicación', async () => {
+    // Un puerto sin MongoDB: la conexión se intenta durante unos segundos antes de fallar
+    const servidor = await startServer(
+      { NODE_ENV: 'development', MONGODB_URI: 'mongodb://127.0.0.1:9/shipnow_test' },
+      { mustListen: false, startedWhen: 'Conectando a MongoDB' },
+    );
+
+    try {
+      servidor.signal('SIGTERM');
+
+      expect(await servidor.exited).to.be.a('number');
+      expect(servidor.stdout()).to.match(/ \[info\] {4}Señal SIGTERM recibida durante el arranque: la aplicación no se inicia/);
+      expect(servidor.stdout()).to.not.include('escuchando');
+    } finally {
       await servidor.stop();
     }
   });

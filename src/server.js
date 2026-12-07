@@ -34,6 +34,22 @@ async function start() {
     return;
   }
 
+  // Las señales se atienden desde ya. Si llega una antes de que exista un servidor que cerrar
+  // (por ejemplo, `docker stop` mientras se conecta a MongoDB), el arranque se detiene en su
+  // siguiente paso. Sin esto, un proceso con PID 1, como en el contenedor, la ignoraría
+  let shutdown;
+  let stopRequested = false;
+  for (const signal of SHUTDOWN_SIGNALS) {
+    process.on(signal, () => {
+      if (shutdown) {
+        shutdown(`Señal ${signal} recibida`);
+        return;
+      }
+      stopRequested = true;
+      logger.info(`Señal ${signal} recibida durante el arranque: la aplicación no se inicia`);
+    });
+  }
+
   try {
     await connectDB();
   } catch (error) {
@@ -45,6 +61,11 @@ async function start() {
     return;
   }
 
+  if (stopRequested) {
+    await disconnectDB();
+    return;
+  }
+
   // Express 5 llama a este callback también cuando listen falla (por ejemplo, puerto ocupado)
   const server = app.listen(config.port, async (error) => {
     if (error) {
@@ -53,22 +74,18 @@ async function start() {
       process.exitCode = 1;
       return;
     }
-
-    const shutdown = createShutdown({ server, disconnectDB, logger });
-    for (const signal of SHUTDOWN_SIGNALS) {
-      process.on(signal, () => shutdown(`Señal ${signal} recibida`));
-    }
-    // Un error que nadie capturó deja a la aplicación en un estado desconocido: se registra con
-    // su traza y se cierra con código 1, para que quien administra el proceso lo reinicie
-    const onFatal = (error) => {
-      logger.fatal({ message: `Error no controlado: ${error?.message ?? error}`, stack: error?.stack });
-      shutdown('Error no controlado', 1);
-    };
-    process.on('uncaughtException', onFatal);
-    process.on('unhandledRejection', onFatal);
-
     logger.info(`Servidor ShipNow escuchando en el puerto ${config.port} (${config.nodeEnv})`);
   });
+
+  shutdown = createShutdown({ server, disconnectDB, logger });
+  // Un error que nadie capturó deja a la aplicación en un estado desconocido: se registra con
+  // su traza y se cierra con código 1, para que quien administra el proceso lo reinicie
+  const onFatal = (error) => {
+    logger.fatal({ message: `Error no controlado: ${error?.message ?? error}`, stack: error?.stack });
+    shutdown('Error no controlado', 1);
+  };
+  process.on('uncaughtException', onFatal);
+  process.on('unhandledRejection', onFatal);
 }
 
 start().catch(async (error) => {
