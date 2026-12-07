@@ -29,19 +29,21 @@ export function getFreePort() {
 
 const SERVER_PATH = fileURLToPath(new URL('../../src/server.js', import.meta.url));
 const START_ATTEMPTS = 3;
+const STOP_TIMEOUT_MS = 3000;
 
 /**
  * Levanta el servidor real (src/server.js) en otro proceso, desde una carpeta temporal: así no
  * lee el archivo .env del proyecto y sus archivos de log quedan fuera del repositorio.
  *
  * @param {Record<string, string>} env variables que se agregan o reemplazan (por ejemplo, NODE_ENV)
- * @param {{ mustListen?: boolean }} [opciones] con `mustListen: false` el test espera que el
- *   arranque falle; si no, un servidor que no llega a escuchar es un error
- * @returns {Promise<{ base: string, logsDir: string, stdout: () => string, stderr: () => string,
- *   exited: Promise<number|null>, stop: () => Promise<void> }>} se resuelve cuando el servidor
- *   escucha o cuando el proceso termina
+ * @param {{ mustListen?: boolean, nodeArgs?: string[] }} [opciones] con `mustListen: false` el
+ *   test espera que el arranque falle; si no, un servidor que no llega a escuchar es un error.
+ *   `nodeArgs`: opciones de Node que van antes del archivo (por ejemplo, `--import`)
+ * @returns {Promise<{ base: string, port: number, logsDir: string, stdout: () => string,
+ *   stderr: () => string, exited: Promise<number|null>, signal: (nombre: string) => boolean,
+ *   stop: () => Promise<void> }>} se resuelve cuando el servidor escucha o cuando el proceso termina
  */
-export async function startServer(env = {}, { mustListen = true } = {}) {
+export async function startServer(env = {}, { mustListen = true, nodeArgs = [] } = {}) {
   let cwd;
   let port;
   let proceso;
@@ -53,7 +55,7 @@ export async function startServer(env = {}, { mustListen = true } = {}) {
   for (let intento = 1; ; intento += 1) {
     cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'shipnow-server-'));
     port = await getFreePort();
-    proceso = spawn(process.execPath, [SERVER_PATH], {
+    proceso = spawn(process.execPath, [...nodeArgs, SERVER_PATH], {
       cwd,
       env: { ...process.env, PORT: String(port), ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -78,8 +80,11 @@ export async function startServer(env = {}, { mustListen = true } = {}) {
   }
 
   const stop = async () => {
+    // SIGTERM inicia el cierre ordenado; si una conexión de la prueba lo retiene, se termina sin esperar
     proceso.kill();
+    const forzar = setTimeout(() => proceso.kill('SIGKILL'), STOP_TIMEOUT_MS);
     await exited;
+    clearTimeout(forzar);
     // En Windows la carpeta puede seguir tomada un instante después de terminar el proceso
     fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
@@ -91,10 +96,12 @@ export async function startServer(env = {}, { mustListen = true } = {}) {
 
   return {
     base: `http://127.0.0.1:${port}`,
+    port,
     logsDir: path.join(cwd, 'logs'),
     stdout: () => stdout,
     stderr: () => stderr,
     exited,
+    signal: (nombre) => proceso.kill(nombre),
     stop,
   };
 }

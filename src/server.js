@@ -2,6 +2,9 @@
 // Si algo de eso falla, la aplicación no puede funcionar: se registra como `fatal` y el proceso
 // termina con código 1. No se usa process.exit(): así el registro alcanza a escribirse en el
 // archivo de errores antes de que el proceso termine.
+// Con el servidor en marcha, SIGTERM (`docker stop`) y SIGINT (Ctrl+C) inician un cierre ordenado.
+
+const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'];
 
 /** Logger con los valores por defecto, para cuando no se pudo crear el de la aplicación. */
 async function createFallbackLogger() {
@@ -15,6 +18,7 @@ async function start() {
   let disconnectDB;
   let logger;
   let app;
+  let createShutdown;
 
   // La configuración se valida al importarla. Se importa aquí, y no al inicio del archivo,
   // para registrar solo el mensaje cuando falta una variable, sin la traza de Node.
@@ -22,6 +26,7 @@ async function start() {
     ({ config, connectDB, disconnectDB } = await import('./config/index.js'));
     ({ logger } = await import('./utils/logger.js'));
     ({ default: app } = await import('./app.js'));
+    ({ createShutdown } = await import('./utils/shutdown.js'));
   } catch (error) {
     if (error?.name !== 'ConfigError') throw error;
     (await createFallbackLogger()).fatal(error.message);
@@ -41,13 +46,27 @@ async function start() {
   }
 
   // Express 5 llama a este callback también cuando listen falla (por ejemplo, puerto ocupado)
-  app.listen(config.port, async (error) => {
+  const server = app.listen(config.port, async (error) => {
     if (error) {
       logger.fatal(`No fue posible escuchar en el puerto ${config.port}: ${error.message}`);
       await disconnectDB();
       process.exitCode = 1;
       return;
     }
+
+    const shutdown = createShutdown({ server, disconnectDB, logger });
+    for (const signal of SHUTDOWN_SIGNALS) {
+      process.on(signal, () => shutdown(`Señal ${signal} recibida`));
+    }
+    // Un error que nadie capturó deja a la aplicación en un estado desconocido: se registra con
+    // su traza y se cierra con código 1, para que quien administra el proceso lo reinicie
+    const onFatal = (error) => {
+      logger.fatal({ message: `Error no controlado: ${error?.message ?? error}`, stack: error?.stack });
+      shutdown('Error no controlado', 1);
+    };
+    process.on('uncaughtException', onFatal);
+    process.on('unhandledRejection', onFatal);
+
     logger.info(`Servidor ShipNow escuchando en el puerto ${config.port} (${config.nodeEnv})`);
   });
 }

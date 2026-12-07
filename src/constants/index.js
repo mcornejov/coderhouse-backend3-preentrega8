@@ -195,6 +195,15 @@ export const LIST_MAX_RESULTS = 100;
 /** Tamaño máximo del cuerpo JSON de una petición. */
 export const JSON_BODY_LIMIT = '100kb';
 
+/**
+ * Plazos del cierre ordenado, en milisegundos. `docker stop` espera 10 segundos antes de matar el
+ * proceso: las peticiones en curso tienen 8 para terminar y el resto del cierre, 1 más.
+ */
+export const SHUTDOWN = Object.freeze({
+  REQUESTS_TIMEOUT_MS: 8000,
+  FORCED_EXIT_DELAY_MS: 1000,
+});
+
 /** Niveles de log de la aplicación, del más grave al más detallado. */
 export const LOG_LEVEL = Object.freeze({
   FATAL: 'fatal',

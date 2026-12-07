@@ -253,6 +253,7 @@ describe('Constantes del dominio', () => {
       'DEFAULT_LOG_LEVEL',
       'DATABASE_STATE',
       'PAGINATION',
+      'SHUTDOWN',
     ];
     for (const nombre of diccionarios) {
       expect(Object.isFrozen(constants[nombre]), nombre).to.equal(true);
