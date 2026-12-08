@@ -136,15 +136,23 @@ export class OrdersService {
       status: DEFAULT_ORDER_STATUS,
     });
 
-    // Si el cliente fue eliminado mientras se guardaba el pedido, el pedido no debe quedar
-    if (!(await this.#users.getById(customer))) {
+    // Si el cliente fue eliminado o cambió de rol mientras se guardaba el pedido, el pedido no
+    // debe quedar
+    const vigente = await this.#users.getById(customer);
+    if (vigente?.role !== USER_ROLES.USER) {
       await this.#repository.deleteById(pedido._id);
       this.#logger.warning(
-        `Pedido ${pedido._id} descartado: su cliente ${customer} fue eliminado mientras se creaba`,
+        `Pedido ${pedido._id} descartado: su cliente ${customer} fue eliminado o cambió de rol mientras se creaba`,
       );
+      if (!vigente) {
+        throw new AppError(
+          ERRORS.USER_NOT_FOUND,
+          'No se encontró el usuario indicado para crear el pedido',
+        );
+      }
       throw new AppError(
-        ERRORS.USER_NOT_FOUND,
-        'No se encontró el usuario indicado para crear el pedido',
+        ERRORS.INVALID_USER_ROLE,
+        `Solo un usuario con rol ${USER_ROLES.USER} puede ser el cliente de un pedido`,
       );
     }
 
@@ -184,6 +192,9 @@ export class OrdersService {
     // El cambio solo se aplica si el pedido sigue en el estado que se leyó
     const actualizado = await this.#repository.updateStatus(id, actual, nuevo);
     if (!actualizado) {
+      // Entre la lectura y el cambio, otra petición lo cambió de estado
+      const vigente = await this.#repository.getById(id);
+      if (FINAL_STATUS_ERRORS[vigente?.status]) throw new AppError(FINAL_STATUS_ERRORS[vigente.status]);
       throw new AppError(
         ERRORS.INVALID_STATUS_TRANSITION,
         'El pedido cambió de estado mientras se procesaba la petición',
@@ -232,19 +243,17 @@ export class OrdersService {
         );
       }
 
-      const pedido = await this.#repository.getById(id);
-      if (!pedido) throw new AppError(ERRORS.ORDER_NOT_FOUND);
-      if (pedido.status === ORDER_STATUS.CANCELLED) {
-        throw new AppError(
-          ERRORS.ORDER_ALREADY_CANCELLED,
-          'El pedido fue cancelado y no admite un comprobante de entrega',
-        );
-      }
+      await this.#assertAcceptsProof(id);
 
+      // La condición se repite en la escritura: si el pedido se cancela entre la comprobación y
+      // este punto, el comprobante no se registra y el archivo se descarta
       const guardado = await this.#documents.store(file, DOCUMENT_TYPES.DELIVERY_PROOF, (proof) =>
-        this.#repository.replaceProof(id, proof),
+        this.#repository.replaceProof(id, proof, ORDER_STATUS.CANCELLED),
       );
-      if (!guardado) throw new AppError(ERRORS.ORDER_NOT_FOUND);
+      if (!guardado) {
+        await this.#assertAcceptsProof(id);
+        throw new AppError(ERRORS.ORDER_NOT_FOUND);
+      }
 
       const { document, result } = guardado;
       const reemplazo = result.previous ? ` (reemplaza a ${result.previous.fileName})` : '';
@@ -259,6 +268,18 @@ export class OrdersService {
     } catch (error) {
       await this.#documents.discard(file);
       throw error;
+    }
+  }
+
+  /** Lanza el error que corresponde si el pedido no existe o ya no admite un comprobante. */
+  async #assertAcceptsProof(id) {
+    const pedido = await this.#repository.getById(id);
+    if (!pedido) throw new AppError(ERRORS.ORDER_NOT_FOUND);
+    if (pedido.status === ORDER_STATUS.CANCELLED) {
+      throw new AppError(
+        ERRORS.ORDER_ALREADY_CANCELLED,
+        'El pedido fue cancelado y no admite un comprobante de entrega',
+      );
     }
   }
 

@@ -613,6 +613,24 @@ describe('Carga de archivos', () => {
         expect(response.body.message).to.include('comprobante');
       });
 
+      it('si el pedido se cancela mientras recibe su comprobante, responde 409 y el archivo no queda', async () => {
+        // La cancelación llega entre la comprobación del estado y el registro del comprobante
+        const registrar = ordersRepository.replaceProof.bind(ordersRepository);
+        const restaurar = replaceMethod(ordersRepository, 'replaceProof', async (...argumentos) => {
+          expect((await changeOrderStatus(pedido._id, ORDER_STATUS.CANCELLED)).status).to.equal(200);
+          return registrar(...argumentos);
+        });
+
+        let response;
+        try {
+          response = await subir(FIXTURES.PDF);
+        } finally {
+          restaurar();
+        }
+
+        await expectRejected(response, 409, 'ORDER_ALREADY_CANCELLED');
+      });
+
       it('acepta el comprobante en cualquier otro estado del pedido, sin cambiarlo', async () => {
         const repartidor = await createUser({ email: 'repartidor@test.com', role: USER_ROLES.DRIVER });
         await request(app).post('/api/deliveries').send({ order: pedido._id, driver: repartidor._id });
