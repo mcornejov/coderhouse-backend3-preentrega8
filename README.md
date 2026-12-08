@@ -315,7 +315,7 @@ pnpm install   # o: npm install
 pnpm test      # o: npm test
 ```
 
-Termina con `458 passing` y recorre el 99 % de las líneas de `src/` (`pnpm coverage`).
+Termina con `477 passing` y recorre el 99 % de las líneas de `src/` (`pnpm coverage`).
 [`tests/setup.js`](tests/setup.js) fija el entorno (`NODE_ENV=test`, `PORT`, `MONGODB_URI`,
 `JWT_SECRET`, `LOG_LEVEL`, `CLIENT_URL` y `UPLOADS_DIR`) antes de que se cargue la configuración,
 así que el `.env` de desarrollo no influye. La base es un MongoDB en memoria
