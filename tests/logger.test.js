@@ -352,5 +352,28 @@ describe('Logger: registro con el servidor real', () => {
         await servidor.stop();
       }
     });
+
+    it('con una lista de servidores mal escrita informa el motivo por el logger, sin la traza de Node', async function () {
+      this.timeout(20000);
+      // La coma final deja un servidor vacío: el driver, además de rechazar la conexión, lanza
+      // un error fuera de ella
+      const servidor = await startServer(
+        { NODE_ENV: 'production', MONGODB_URI: 'mongodb://127.0.0.1:1,/shipnow' },
+        { mustListen: false },
+      );
+
+      try {
+        expect(await servidor.exited).to.equal(1);
+        expect(servidor.stdout()).to.not.include('escuchando');
+        expect(servidor.stderr()).to.match(/ \[fatal\] {3}No fue posible conectar a MongoDB/);
+        // Lo que el driver lanza por fuera llega por el logger: Node no imprime su propia caída
+        expect(servidor.stderr()).to.not.match(/^Node\.js v/m);
+        // El detalle no se pierde: queda en el archivo de errores
+        expect(archivoDeErrores(servidor)).to.match(/ \[fatal\] {3}No fue posible conectar a MongoDB/);
+        expect(archivoDeErrores(servidor)).to.match(/ \[(error|fatal)\] {3}Error no controlado: /);
+      } finally {
+        await servidor.stop();
+      }
+    });
   });
 });
